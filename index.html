@@ -1,0 +1,3179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Squishy Ball Stress Lab — Physics, Tools, Challenges &amp; Leaderboard</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      transition: background 0.6s ease;
+    }
+    input[type="text"] {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    #stage-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    canvas#squish-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+    canvas#squish-canvas:active {
+      cursor: grabbing;
+    }
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.82);
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08);
+    }
+    .dark-theme .glass-panel {
+      background: rgba(24, 24, 54, 0.76);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+      color: #f8fafc;
+    }
+    .preset-btn, .tool-btn, .mode-btn {
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+    .preset-btn:active, .tool-btn:active, .mode-btn:active {
+      transform: scale(0.93);
+    }
+    .preset-btn.active {
+      box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent-ring, #f472b6);
+      transform: translateY(-1px);
+    }
+    .dark-theme .preset-btn.active {
+      box-shadow: 0 0 0 2px #1e1b4b, 0 0 0 4px var(--accent-ring, #a78bfa);
+    }
+    .tool-btn.active {
+      background: linear-gradient(135deg, #f43f5e, #f59e0b);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(244, 63, 94, 0.32);
+    }
+    .mode-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.2);
+    }
+    .dark-theme .mode-btn.active {
+      background: #818cf8;
+      color: #0f172a;
+    }
+    .preset-locked {
+      opacity: 0.54;
+      filter: grayscale(0.4);
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-3px); }
+    }
+    .hint-float {
+      animation: floatSlow 2.8s ease-in-out infinite;
+    }
+    .toast-enter {
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .safe-top {
+      padding-top: max(0.5rem, env(safe-area-inset-top));
+    }
+    .safe-bottom {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body class="bg-rose-50 text-slate-800">
+  <div id="stage-wrap">
+    <canvas id="squish-canvas" aria-label="Interactive Squishy Ball Canvas"></canvas>
+
+    <!-- TOP UI FLOW CONTAINER (Auto-measured for zero overlap across Phone / iPad / Desktop) -->
+    <div id="top-ui" class="pointer-events-none fixed top-0 left-0 right-0 z-20 flex flex-col items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 lg:px-6 safe-top">
+      <!-- Row 1: Responsive Grid/Flex Header -->
+      <header class="w-full max-w-[1600px] flex flex-wrap lg:flex-nowrap items-start justify-between gap-2">
+        <!-- Left: Brand + Stress & Burst Meters -->
+        <div class="glass-panel pointer-events-auto flex flex-col gap-1 sm:gap-1.5 rounded-2xl px-2.5 py-2 sm:px-3.5 sm:py-2.5 w-[188px] sm:w-[248px] xl:w-[272px] shrink-0">
+          <div class="flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+              <span class="inline-flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-pink-400 to-rose-500 text-xs sm:text-sm text-white shadow-sm">🫧</span>
+              <div class="min-w-0">
+                <h1 class="text-xs sm:text-sm font-extrabold leading-tight tracking-tight truncate">Squishy Ball</h1>
+                <p id="mode-subtitle" class="text-[9px] sm:text-[11px] opacity-70 leading-tight truncate">Soft Mochi · Slow (~4s)</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 text-right shrink-0">
+              <div class="hidden sm:block">
+                <span class="block text-[9px] uppercase tracking-wider opacity-60">Squish</span>
+                <span id="squish-count" class="text-sm sm:text-base font-bold tabular-nums leading-none">0</span>
+              </div>
+              <div>
+                <span class="block text-[9px] uppercase tracking-wider opacity-60">Pops</span>
+                <span id="pop-count" class="text-sm sm:text-base font-extrabold tabular-nums leading-none text-rose-500">0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stress Relief Bar -->
+          <div>
+            <div class="flex items-center justify-between text-[9px] sm:text-[11px] font-medium mb-0.5">
+              <span id="stress-label" class="opacity-80">Stress Level</span>
+              <span id="stress-percent" class="tabular-nums font-semibold">100%</span>
+            </div>
+            <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-900/10">
+              <div id="stress-bar" class="h-full rounded-full transition-all duration-300" style="width: 100%; background: linear-gradient(90deg, #fb7185, #f59e0b);"></div>
+            </div>
+          </div>
+
+          <!-- Burst Tension Bar -->
+          <div>
+            <div class="flex items-center justify-between text-[9px] sm:text-[11px] font-medium mb-0.5">
+              <span id="burst-label" class="opacity-80 truncate">🍡 Soft Charge</span>
+              <span id="burst-percent" class="tabular-nums font-semibold">0%</span>
+            </div>
+            <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-900/10">
+              <div id="burst-bar" class="h-full rounded-full transition-all duration-100" style="width: 0%; background: linear-gradient(90deg, #f472b6, #ef4444);"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Center: 4 Game Modes Switcher (Full row on Phone/iPad, centered on Desktop) -->
+        <nav class="glass-panel pointer-events-auto flex items-center justify-center gap-0.5 sm:gap-1 rounded-2xl p-1 order-3 lg:order-2 w-full sm:w-auto mx-auto" aria-label="Game Modes">
+          <button type="button" data-mode="free" class="mode-btn active flex-1 sm:flex-none rounded-xl px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold whitespace-nowrap">🫧 Free</button>
+          <button type="button" data-mode="combo" class="mode-btn flex-1 sm:flex-none rounded-xl px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold whitespace-nowrap">⏱️ 30s Rush</button>
+          <button type="button" data-mode="edge" class="mode-btn flex-1 sm:flex-none rounded-xl px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold whitespace-nowrap">🥚 Edge 99%</button>
+          <button type="button" data-mode="zen" class="mode-btn flex-1 sm:flex-none rounded-xl px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold whitespace-nowrap">🌬️ Breathe</button>
+        </nav>
+
+        <!-- Right: Leaderboard, Collection, Audio, Face & Reset -->
+        <div class="glass-panel pointer-events-auto flex items-center gap-0.5 sm:gap-1 rounded-2xl p-1 sm:p-1.5 order-2 lg:order-3 shrink-0">
+          <button id="btn-leaderboard" type="button" title="Pop Leaderboard"
+            class="flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-bold transition hover:bg-black/5 active:scale-95">
+            <span aria-hidden="true">🏆</span>
+            <span class="hidden md:inline">Ranks</span>
+          </button>
+          <button id="btn-collection" type="button" title="Surprise Prizes"
+            class="flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-bold transition hover:bg-black/5 active:scale-95">
+            <span aria-hidden="true">🎁</span>
+            <span class="hidden md:inline">Prizes</span>
+            <span id="collection-badge" class="rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">0/12</span>
+          </button>
+          <div class="h-4 w-px bg-slate-400/30 mx-0.5 hidden sm:block"></div>
+          <button id="btn-sound" type="button" title="Toggle Sound"
+            class="flex items-center gap-1 rounded-xl px-1.5 sm:px-2 py-1.5 text-xs font-semibold transition hover:bg-black/5 active:scale-95">
+            <span id="sound-icon" aria-hidden="true">🔊</span>
+            <span class="hidden xl:inline">Sound</span>
+          </button>
+          <button id="btn-face" type="button" title="Toggle Face"
+            class="flex items-center gap-1 rounded-xl px-1.5 sm:px-2 py-1.5 text-xs font-semibold transition hover:bg-black/5 active:scale-95">
+            <span id="face-icon" aria-hidden="true">😊</span>
+            <span class="hidden xl:inline">Face</span>
+          </button>
+          <button id="btn-reset" type="button" title="Reset Ball &amp; Stress"
+            class="flex items-center gap-1 rounded-xl px-1.5 sm:px-2 py-1.5 text-xs font-semibold transition hover:bg-black/5 active:scale-95">
+            <span aria-hidden="true">↺</span>
+            <span class="hidden xl:inline">Reset</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Row 2: Live Mode Banner (Flows naturally below header — zero overlap!) -->
+      <div id="mode-banner" class="hidden">
+        <div class="glass-panel pointer-events-auto flex flex-wrap items-center justify-center gap-2 sm:gap-3 rounded-2xl px-3 sm:px-4 py-1.5 text-[11px] sm:text-xs font-semibold shadow-sm">
+          <div id="mode-banner-content" class="flex flex-wrap items-center justify-center gap-2 sm:gap-3"></div>
+        </div>
+      </div>
+
+      <!-- Row 3: Floating Hint Pill (Fades on first interaction) -->
+      <div id="hint-pill" class="transition-opacity duration-500">
+        <div class="glass-panel hint-float rounded-full px-3.5 py-1 text-[11px] sm:text-xs font-medium shadow-sm text-center">
+          👆 Press &amp; hold to pop, switch tools, or try a challenge mode!
+        </div>
+      </div>
+    </div>
+
+    <!-- Dynamic Toast Notification -->
+    <div id="zen-toast" class="pointer-events-none fixed top-1/3 left-1/2 -translate-x-1/2 z-30 opacity-0 scale-95 toast-enter px-3 max-w-[92vw]">
+      <div id="zen-toast-inner" class="rounded-2xl bg-emerald-500/95 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-lg backdrop-blur-md text-center">
+        ✨ Stress cleared! Welcome to Zen Mode.
+      </div>
+    </div>
+
+    <!-- DESKTOP & IPAD RIGHT-EDGE TOOLS DOCK (Hidden on <640px phones & Zen mode) -->
+    <aside id="tools-dock-desktop" class="pointer-events-none hidden sm:flex fixed right-3 lg:right-5 top-1/2 -translate-y-1/2 z-20 flex-col gap-1.5">
+      <div class="glass-panel pointer-events-auto flex flex-col items-center gap-1 rounded-2xl p-1.5" role="group" aria-label="Stress Tools">
+        <span class="text-[9px] font-bold uppercase tracking-wider opacity-60 pb-0.5">Tools</span>
+        <button type="button" data-tool="hand" title="Hand: Squish &amp; Stretch" class="tool-btn active flex flex-col items-center justify-center w-12 h-11 rounded-xl text-base leading-none">
+          <span>🖐️</span><span class="text-[9px] font-bold mt-0.5">Hand</span>
+        </button>
+        <button type="button" data-tool="pump" title="Air Pump: Inflate Until Pop" class="tool-btn flex flex-col items-center justify-center w-12 h-11 rounded-xl text-base leading-none hover:bg-black/5">
+          <span>💨</span><span class="text-[9px] font-bold mt-0.5">Pump</span>
+        </button>
+        <button type="button" data-tool="hammer" title="Hammer: Heavy Smash" class="tool-btn flex flex-col items-center justify-center w-12 h-11 rounded-xl text-base leading-none hover:bg-black/5">
+          <span>🔨</span><span class="text-[9px] font-bold mt-0.5">Smash</span>
+        </button>
+        <button type="button" data-tool="needle" title="Pin: Instant Pop" class="tool-btn flex flex-col items-center justify-center w-12 h-11 rounded-xl text-base leading-none hover:bg-black/5">
+          <span>📌</span><span class="text-[9px] font-bold mt-0.5">Pin</span>
+        </button>
+        <button type="button" data-tool="freeze" title="Freeze Spray: Turn Icy Brittle" class="tool-btn flex flex-col items-center justify-center w-12 h-11 rounded-xl text-base leading-none hover:bg-black/5">
+          <span>❄️</span><span class="text-[9px] font-bold mt-0.5">Freeze</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- BOTTOM UI CONTAINER (Auto-measured for zero overlap across Phone / iPad / Desktop) -->
+    <footer id="bottom-ui" class="pointer-events-none fixed bottom-0 left-0 right-0 z-20 flex flex-col items-center gap-1.5 px-2.5 sm:px-4 lg:px-6 safe-bottom">
+      <!-- MOBILE-ONLY HORIZONTAL TOOLS STRIP (<640px) -->
+      <div id="tools-dock-mobile" class="sm:hidden glass-panel pointer-events-auto flex items-center justify-center gap-1 rounded-2xl p-1" role="group" aria-label="Mobile Stress Tools">
+        <button type="button" data-tool="hand" class="tool-btn active flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-bold">🖐️ <span>Hand</span></button>
+        <button type="button" data-tool="pump" class="tool-btn flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-bold">💨 <span>Pump</span></button>
+        <button type="button" data-tool="hammer" class="tool-btn flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-bold">🔨 <span>Smash</span></button>
+        <button type="button" data-tool="needle" class="tool-btn flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-bold">📌 <span>Pin</span></button>
+        <button type="button" data-tool="freeze" class="tool-btn flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-bold">❄️ <span>Ice</span></button>
+      </div>
+
+      <!-- Main Materials + Actions Dock -->
+      <div class="glass-panel pointer-events-auto flex flex-col lg:flex-row items-center justify-center gap-1.5 lg:gap-2.5 rounded-3xl px-2.5 py-2 sm:px-4 sm:py-2.5 w-full sm:w-auto max-w-[98vw] xl:max-w-[1440px]">
+        <!-- Scrollable Materials Row -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar w-full lg:w-auto py-0.5 px-0.5 justify-start sm:justify-center" role="group" aria-label="Materials">
+          <button type="button" data-preset="mochi" class="preset-btn active shrink-0 flex items-center gap-1 rounded-full bg-pink-100/90 px-2.5 py-1 text-xs font-bold text-rose-700" style="--accent-ring:#fb7185;">
+            <span aria-hidden="true">🍡</span><span>Mochi</span>
+          </button>
+          <button type="button" data-preset="tomato" class="preset-btn shrink-0 flex items-center gap-1 rounded-full bg-red-100/90 px-2.5 py-1 text-xs font-bold text-red-700" style="--accent-ring:#ef4444;">
+            <span aria-hidden="true">🍅</span><span>Tomato</span>
+          </button>
+          <button type="button" data-preset="watermelon" class="preset-btn shrink-0 flex items-center gap-1 rounded-full bg-emerald-100/90 px-2.5 py-1 text-xs font-bold text-emerald-800" style="--accent-ring:#16a34a;">
+            <span aria-hidden="true">🍉</span><span>Melon</span>
+          </button>
+          <button type="button" data-preset="egg" class="preset-btn shrink-0 flex items-center gap-1 rounded-full bg-amber-100/90 px-2.5 py-1 text-xs font-bold text-amber-800" style="--accent-ring:#f59e0b;">
+            <span aria-hidden="true">🥚</span><span>Egg</span>
+          </button>
+          <button type="button" data-preset="jelly" class="preset-btn shrink-0 flex items-center gap-1 rounded-full bg-purple-100/90 px-2.5 py-1 text-xs font-bold text-purple-700" style="--accent-ring:#a855f7;">
+            <span aria-hidden="true">🍇</span><span>Jelly</span>
+          </button>
+          <button type="button" data-preset="orbeez" class="preset-btn shrink-0 flex items-center gap-1 rounded-full bg-teal-100/90 px-2.5 py-1 text-xs font-bold text-teal-800" style="--accent-ring:#14b8a6;">
+            <span aria-hidden="true">🫧</span><span>Orbeez</span>
+          </button>
+          <button type="button" data-preset="galaxy" class="preset-btn shrink-0 flex items-center gap-1 rounded-full bg-indigo-950/85 px-2.5 py-1 text-xs font-bold text-indigo-100" style="--accent-ring:#818cf8;">
+            <span aria-hidden="true">🌌</span><span>Galaxy</span>
+          </button>
+          <!-- Unlockable Secret Materials -->
+          <button type="button" data-preset="bubblewrap" id="preset-bubblewrap" class="preset-btn preset-locked shrink-0 flex items-center gap-1 rounded-full bg-sky-100/90 px-2.5 py-1 text-xs font-bold text-sky-800" style="--accent-ring:#0ea5e9;">
+            <span aria-hidden="true">🔒</span><span>Bubble</span>
+          </button>
+          <button type="button" data-preset="boba" id="preset-boba" class="preset-btn preset-locked shrink-0 flex items-center gap-1 rounded-full bg-orange-100/90 px-2.5 py-1 text-xs font-bold text-amber-900" style="--accent-ring:#d97706;">
+            <span aria-hidden="true">🔒</span><span>Boba</span>
+          </button>
+          <button type="button" data-preset="cheese" id="preset-cheese" class="preset-btn preset-locked shrink-0 flex items-center gap-1 rounded-full bg-yellow-100/90 px-2.5 py-1 text-xs font-bold text-yellow-800" style="--accent-ring:#eab308;">
+            <span aria-hidden="true">🔒</span><span>Cheese</span>
+          </button>
+        </div>
+
+        <div class="hidden lg:block h-5 w-px bg-slate-400/30 shrink-0"></div>
+
+        <!-- Softness Slider & Action Buttons -->
+        <div class="flex items-center justify-center gap-2 sm:gap-2.5 shrink-0">
+          <label for="softness-slider" class="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold opacity-80">
+            <span>Bounce</span>
+            <input id="softness-slider" type="range" min="1" max="10" value="6" class="w-16 sm:w-20 accent-rose-500 cursor-pointer" />
+          </label>
+          <button id="btn-mega" type="button"
+            class="rounded-full bg-gradient-to-r from-rose-500 to-amber-500 px-3 py-1.5 text-xs font-bold text-white shadow-md transition hover:brightness-105 active:scale-95 whitespace-nowrap">
+            💥 Mega
+          </button>
+          <button id="btn-pop" type="button"
+            class="rounded-full bg-gradient-to-r from-fuchsia-600 to-red-500 px-3 py-1.5 text-xs font-bold text-white shadow-md transition hover:brightness-110 active:scale-95 whitespace-nowrap">
+            💣 Pop!
+          </button>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Modal 1: Leaderboard -->
+    <div id="modal-leaderboard" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm">
+      <div class="w-full max-w-md rounded-3xl bg-white p-5 text-slate-800 shadow-2xl">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">🏆</span>
+            <h2 class="text-lg font-extrabold">Pop Leaderboard</h2>
+          </div>
+          <button id="close-leaderboard" type="button" class="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700">✕</button>
+        </div>
+
+        <div class="mb-3 flex items-center gap-2 rounded-2xl bg-slate-100 px-3 py-2">
+          <span class="text-xs font-semibold text-slate-500 shrink-0">Nickname</span>
+          <input id="player-name-input" type="text" maxlength="14" value="SquishMaster"
+            class="w-full bg-transparent text-sm font-bold text-slate-800 outline-none" />
+          <button id="btn-save-name" type="button" class="shrink-0 rounded-xl bg-slate-800 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-700">Save</button>
+        </div>
+
+        <div class="mb-3 grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1 text-xs font-bold">
+          <button type="button" data-lb-tab="total" class="lb-tab-btn rounded-xl bg-white py-1.5 text-slate-900 shadow-sm">💥 Total Pops</button>
+          <button type="button" data-lb-tab="combo" class="lb-tab-btn rounded-xl py-1.5 text-slate-500">⏱️ 30s Rush</button>
+          <button type="button" data-lb-tab="edge" class="lb-tab-btn rounded-xl py-1.5 text-slate-500">🥚 Edge 99%</button>
+        </div>
+
+        <div id="leaderboard-list" class="max-h-64 overflow-y-auto space-y-1.5 pr-1"></div>
+
+        <p class="mt-3 text-center text-[11px] text-slate-400">Scores are saved locally in your browser. Beat the top ranks!</p>
+      </div>
+    </div>
+
+    <!-- Modal 2: Gacha Collection -->
+    <div id="modal-collection" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm">
+      <div class="w-full max-w-md rounded-3xl bg-white p-5 text-slate-800 shadow-2xl">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">🎁</span>
+            <h2 class="text-lg font-extrabold">Surprise Prizes</h2>
+          </div>
+          <button id="close-collection" type="button" class="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700">✕</button>
+        </div>
+
+        <div class="mb-3 rounded-2xl bg-rose-50 p-3 text-xs text-rose-800">
+          <div class="font-bold mb-1">🔓 Secret Material Unlocks (Total Pops: <span id="unlock-pop-total">0</span>)</div>
+          <div class="flex flex-wrap gap-1.5 text-[11px]">
+            <span id="unlock-chip-bubblewrap" class="rounded-full bg-white px-2 py-0.5 font-semibold shadow-sm">🔒 Bubble (2)</span>
+            <span id="unlock-chip-boba" class="rounded-full bg-white px-2 py-0.5 font-semibold shadow-sm">🔒 Boba (4)</span>
+            <span id="unlock-chip-cheese" class="rounded-full bg-white px-2 py-0.5 font-semibold shadow-sm">🔒 Cheese (6)</span>
+          </div>
+        </div>
+
+        <div id="collection-grid" class="grid grid-cols-3 gap-2 max-h-64 overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+
+    <!-- Modal 3: 30s Rush Result -->
+    <div id="modal-combo-result" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm">
+      <div class="w-full max-w-sm rounded-3xl bg-white p-6 text-center text-slate-800 shadow-2xl">
+        <div class="text-4xl mb-2">🎉</div>
+        <h2 class="text-xl font-black mb-1">30s Rush Complete!</h2>
+        <p class="text-xs text-slate-500 mb-4">Your score has been recorded on the leaderboard.</p>
+        <div class="grid grid-cols-3 gap-2 rounded-2xl bg-slate-50 p-3 mb-5">
+          <div>
+            <span class="block text-[10px] text-slate-400 font-semibold">Score</span>
+            <span id="res-combo-score" class="text-xl font-black text-rose-500">0</span>
+          </div>
+          <div>
+            <span class="block text-[10px] text-slate-400 font-semibold">Pops</span>
+            <span id="res-combo-pops" class="text-xl font-black text-slate-800">0</span>
+          </div>
+          <div>
+            <span class="block text-[10px] text-slate-400 font-semibold">Max Combo</span>
+            <span id="res-combo-max" class="text-xl font-black text-amber-500">x0</span>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <button id="btn-res-lb" type="button" class="flex-1 rounded-2xl bg-slate-100 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-200">🏆 Ranks</button>
+          <button id="btn-res-again" type="button" class="flex-1 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 py-2.5 text-sm font-bold text-white shadow-md hover:brightness-105">Play Again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // 1. Material Presets (7 Starter + 3 Unlockable)
+      // ==========================================
+      const UNLOCK_THRESHOLDS = { bubblewrap: 2, boba: 4, cheese: 6 };
+
+      const PRESETS = {
+        mochi: {
+          name: 'Soft Mochi · Slow (~4s)',
+          icon: '🍡',
+          bg: 'radial-gradient(circle at 50% 35%, #fff1f2 0%, #ffe4e6 55%, #fecdd3 100%)',
+          dark: false,
+          innerColor: '#fff0f3',
+          midColor: '#fda4af',
+          outerColor: '#fb7185',
+          rimColor: 'rgba(255, 255, 255, 0.82)',
+          shadowColor: 'rgba(225, 29, 72, 0.18)',
+          glossAlpha: 0.42,
+          stiffness: 0.058,
+          damping: 0.835,
+          pressure: 0.21,
+          tensionRate: 0.72,
+          holdRate: 0.42,
+          tensionDecay: 0.22,
+          respawnMs: 1150,
+          soundStyle: 'mochi',
+          stageLabels: ['🍡 Soft Charge', '☁️ Flour Puff · Swelling', '🔥 About to Poof!!'],
+          popWord: '🍡 POOF! Mochi Cloud!!',
+          particleColors: ['#fb7185', '#fda4af', '#fef08a', '#ffffff'],
+          beads: false,
+          stars: false,
+          isMochi: true,
+          accent: '#f43f5e'
+        },
+        tomato: {
+          name: 'Juicy Tomato · Leaks (~2s)',
+          icon: '🍅',
+          bg: 'radial-gradient(circle at 50% 35%, #fef2f2 0%, #fee2e2 55%, #fecaca 100%)',
+          dark: false,
+          innerColor: '#fca5a5',
+          midColor: '#ef4444',
+          outerColor: '#b91c1c',
+          rimColor: 'rgba(255, 255, 255, 0.78)',
+          shadowColor: 'rgba(185, 28, 28, 0.22)',
+          glossAlpha: 0.75,
+          stiffness: 0.125,
+          damping: 0.88,
+          pressure: 0.25,
+          tensionRate: 1.35,
+          holdRate: 0.78,
+          tensionDecay: 0.05,
+          respawnMs: 1100,
+          soundStyle: 'tomato',
+          stageLabels: ['🍅 Skin Tightening', '💧 Juice Leaking Out!', '💦 Ready to Splash!!'],
+          particleColors: ['#ef4444', '#dc2626', '#f87171', '#fde047'],
+          splatColors: ['#ef4444', '#dc2626', '#f87171', '#b91c1c', '#fde047'],
+          popWord: '🍅 SPLASH! Juicy Burst!!',
+          beads: false,
+          stars: false,
+          tomatoStem: true,
+          accent: '#ef4444'
+        },
+        watermelon: {
+          name: 'Crisp Melon · Tough (~4.5s)',
+          icon: '🍉',
+          bg: 'radial-gradient(circle at 50% 35%, #f0fdf4 0%, #dcfce7 55%, #bbf7d0 100%)',
+          dark: false,
+          innerColor: '#86efac',
+          midColor: '#22c55e',
+          outerColor: '#15803d',
+          rimColor: 'rgba(255, 255, 255, 0.72)',
+          shadowColor: 'rgba(21, 128, 61, 0.22)',
+          glossAlpha: 0.52,
+          stiffness: 0.24,
+          damping: 0.90,
+          pressure: 0.30,
+          tensionRate: 0.55,
+          holdRate: 0.36,
+          tensionDecay: 0.11,
+          respawnMs: 1350,
+          soundStyle: 'watermelon',
+          stageLabels: ['🍉 Thick Rind · Push!', '⚡ Rind Splitting Red!', '🔥 CRUNCH! Going to Pop!!'],
+          particleColors: ['#f43f5e', '#fb7185', '#22c55e', '#1e293b'],
+          splatColors: ['#f43f5e', '#e11d48', '#fb7185', '#22c55e', '#1e293b'],
+          popWord: '🍉 CRUNCH! Melon Pop!!',
+          beads: false,
+          stars: false,
+          watermelonStripes: true,
+          accent: '#16a34a'
+        },
+        egg: {
+          name: 'Brittle Egg · Fast (~1.2s)',
+          icon: '🥚',
+          bg: 'radial-gradient(circle at 50% 35%, #fffbeb 0%, #fef3c7 55%, #fde68a 100%)',
+          dark: false,
+          innerColor: '#ffffff',
+          midColor: '#fef3c7',
+          outerColor: '#e7cba9',
+          rimColor: 'rgba(255, 255, 255, 0.9)',
+          shadowColor: 'rgba(180, 83, 9, 0.18)',
+          glossAlpha: 0.55,
+          stiffness: 0.34,
+          damping: 0.84,
+          pressure: 0.32,
+          tensionRate: 2.1,
+          holdRate: 1.35,
+          tensionDecay: 0.0,
+          respawnMs: 1250,
+          soundStyle: 'egg',
+          stageLabels: ['🥚 Hard Shell · Tap!', '⚡ CRACK! Shell Fractured!', '🍳 Yolk Oozing · Breaking!!'],
+          shapeRatioX: 0.86,
+          shapeRatioY: 1.09,
+          particleColors: ['#ffffff', '#fef9c3', '#f59e0b', '#fbbf24'],
+          splatColors: ['#ffffff', '#fef9c3', '#f59e0b', '#f97316', '#fde68a'],
+          popWord: '🍳 CRACK! Yolk Splat!!',
+          beads: false,
+          stars: false,
+          isEgg: true,
+          accent: '#f59e0b'
+        },
+        jelly: {
+          name: 'Grape Jelly · Jiggly (~2.8s)',
+          icon: '🍇',
+          bg: 'radial-gradient(circle at 50% 35%, #faf5ff 0%, #f3e8ff 55%, #e9d5ff 100%)',
+          dark: false,
+          innerColor: '#f5d0fe',
+          midColor: '#c084fc',
+          outerColor: '#7e22ce',
+          rimColor: 'rgba(255, 255, 255, 0.92)',
+          shadowColor: 'rgba(126, 34, 206, 0.22)',
+          glossAlpha: 0.72,
+          stiffness: 0.16,
+          damping: 0.955,
+          pressure: 0.27,
+          tensionRate: 1.0,
+          holdRate: 0.58,
+          tensionDecay: 0.15,
+          respawnMs: 1050,
+          soundStyle: 'jelly',
+          stageLabels: ['🍇 Wobbly Jelly', '🫧 Bubbles Rising Fast!', '💥 Max Jiggle · Popping!!'],
+          popWord: '🍇 BLOP! Jelly Burst!!',
+          particleColors: ['#c084fc', '#e879f9', '#a855f7', '#ffffff'],
+          beads: false,
+          stars: false,
+          isJelly: true,
+          accent: '#9333ea'
+        },
+        orbeez: {
+          name: 'Mesh Orbeez · Beads (~2.6s)',
+          icon: '🫧',
+          bg: 'radial-gradient(circle at 50% 35%, #f0fdfa 0%, #ccfbf1 55%, #99f6e4 100%)',
+          dark: false,
+          innerColor: 'rgba(204, 251, 241, 0.78)',
+          midColor: 'rgba(45, 212, 191, 0.75)',
+          outerColor: 'rgba(13, 148, 136, 0.86)',
+          rimColor: 'rgba(255, 255, 255, 0.88)',
+          shadowColor: 'rgba(13, 148, 136, 0.2)',
+          glossAlpha: 0.62,
+          stiffness: 0.105,
+          damping: 0.90,
+          pressure: 0.24,
+          tensionRate: 1.05,
+          holdRate: 0.64,
+          tensionDecay: 0.18,
+          respawnMs: 1150,
+          soundStyle: 'orbeez',
+          stageLabels: ['🫧 Elastic Mesh', '🟢 Beads Bulging Out!', '💥 Mesh About to Snap!!'],
+          popWord: '🫧 POP! Bead Explosion!!',
+          particleColors: ['#2dd4bf', '#38bdf8', '#fb7185', '#fde047'],
+          beads: true,
+          stars: false,
+          accent: '#0d9488'
+        },
+        galaxy: {
+          name: 'Galaxy Slime · Vortex (~5s)',
+          icon: '🌌',
+          bg: 'radial-gradient(circle at 50% 35%, #1e1b4b 0%, #0f172a 65%, #020617 100%)',
+          dark: true,
+          innerColor: '#818cf8',
+          midColor: '#4f46e5',
+          outerColor: '#1e1b4b',
+          rimColor: 'rgba(199, 210, 254, 0.78)',
+          shadowColor: 'rgba(99, 102, 241, 0.32)',
+          glossAlpha: 0.58,
+          stiffness: 0.048,
+          damping: 0.925,
+          pressure: 0.19,
+          tensionRate: 0.5,
+          holdRate: 0.32,
+          tensionDecay: 0.08,
+          respawnMs: 1400,
+          soundStyle: 'galaxy',
+          stageLabels: ['🌌 Viscous Nebula', '🌀 Star Vortex Spinning', '✨ Supernova Critical!!'],
+          popWord: '🌌 BOOM! Supernova!!',
+          particleColors: ['#818cf8', '#f472b6', '#38bdf8', '#fef08a'],
+          beads: false,
+          stars: true,
+          accent: '#818cf8'
+        },
+        bubblewrap: {
+          name: 'Secret · Bubble Wrap',
+          icon: '🫧',
+          bg: 'radial-gradient(circle at 50% 35%, #f0f9ff 0%, #e0f2fe 55%, #bae6fd 100%)',
+          dark: false,
+          innerColor: '#ffffff',
+          midColor: '#bae6fd',
+          outerColor: '#38bdf8',
+          rimColor: 'rgba(255, 255, 255, 0.95)',
+          shadowColor: 'rgba(14, 165, 233, 0.2)',
+          glossAlpha: 0.78,
+          stiffness: 0.18,
+          damping: 0.88,
+          pressure: 0.26,
+          tensionRate: 1.5,
+          holdRate: 0.9,
+          tensionDecay: 0.04,
+          respawnMs: 950,
+          soundStyle: 'bubblewrap',
+          stageLabels: ['🫧 Fresh Bubbles', '💥 Pop-Pop-Popping!', '🔥 Last Bubbles Left!!'],
+          popWord: '🫧 POP-POP-POP!!',
+          particleColors: ['#38bdf8', '#7dd3fc', '#e0f2fe', '#ffffff'],
+          splatColors: ['#38bdf8', '#7dd3fc', '#bae6fd', '#ffffff'],
+          isBubbleWrap: true,
+          accent: '#0ea5e9'
+        },
+        boba: {
+          name: 'Secret · Boba Milk Tea',
+          icon: '🧋',
+          bg: 'radial-gradient(circle at 50% 35%, #fff7ed 0%, #ffedd5 55%, #fed7aa 100%)',
+          dark: false,
+          innerColor: '#fef3c7',
+          midColor: '#d9a066',
+          outerColor: '#92400e',
+          rimColor: 'rgba(255, 255, 255, 0.82)',
+          shadowColor: 'rgba(146, 64, 14, 0.22)',
+          glossAlpha: 0.65,
+          stiffness: 0.095,
+          damping: 0.91,
+          pressure: 0.24,
+          tensionRate: 0.95,
+          holdRate: 0.56,
+          tensionDecay: 0.14,
+          respawnMs: 1150,
+          soundStyle: 'mochi',
+          stageLabels: ['🧋 Creamy Milk Tea', '⚫ Pearls Swirling!', '💥 Seal About to Pop!!'],
+          popWord: '🧋 SPLASH! Boba Burst!!',
+          particleColors: ['#d9a066', '#fef3c7', '#451a03', '#78350f'],
+          splatColors: ['#d9a066', '#fef3c7', '#451a03', '#292524', '#f59e0b'],
+          isBoba: true,
+          accent: '#d97706'
+        },
+        cheese: {
+          name: 'Secret · Stretchy Cheese',
+          icon: '🧀',
+          bg: 'radial-gradient(circle at 50% 35%, #fefce8 0%, #fef9c3 55%, #fde047 100%)',
+          dark: false,
+          innerColor: '#fef08a',
+          midColor: '#facc15',
+          outerColor: '#ca8a04',
+          rimColor: 'rgba(255, 255, 255, 0.85)',
+          shadowColor: 'rgba(202, 138, 4, 0.22)',
+          glossAlpha: 0.52,
+          stiffness: 0.042,
+          damping: 0.87,
+          pressure: 0.18,
+          tensionRate: 0.8,
+          holdRate: 0.48,
+          tensionDecay: 0.1,
+          respawnMs: 1200,
+          soundStyle: 'mochi',
+          stageLabels: ['🧀 Gooey Stretch!', '🔥 Melting & Bubbling!', '💥 Molten Cheese Pop!!'],
+          popWord: '🧀 SIZZLE! Cheese Melt!!',
+          particleColors: ['#facc15', '#fde047', '#f59e0b', '#fef9c3'],
+          splatColors: ['#facc15', '#eab308', '#fde047', '#f59e0b'],
+          isCheese: true,
+          accent: '#eab308'
+        }
+      };
+
+      const GACHA_ITEMS = [
+        { id: 'chick', icon: '🐣', name: 'Baby Chick', rarity: 'SSR' },
+        { id: 'fried_egg', icon: '🍳', name: 'Sunny Egg', rarity: 'R' },
+        { id: 'dango', icon: '🍡', name: 'Tri-Dango', rarity: 'R' },
+        { id: 'ketchup', icon: '🥫', name: 'Ketchup Jar', rarity: 'N' },
+        { id: 'gold_seed', icon: '🌟', name: 'Golden Seed', rarity: 'SR' },
+        { id: 'amethyst', icon: '💎', name: 'Amethyst', rarity: 'SR' },
+        { id: 'rainbow_orb', icon: '🔮', name: 'Rainbow Orb', rarity: 'R' },
+        { id: 'meteor', icon: '☄️', name: 'Wish Star', rarity: 'SSR' },
+        { id: 'boba_cup', icon: '🧋', name: 'Boba Cup', rarity: 'SR' },
+        { id: 'cheese_slice', icon: '🧀', name: 'Melted Cheese', rarity: 'R' },
+        { id: 'ice_crystal', icon: '❄️', name: 'Frost Crystal', rarity: 'R' },
+        { id: 'crown', icon: '👑', name: 'Squish Crown', rarity: 'SSR' }
+      ];
+
+      const DEFAULT_LEADERBOARD = {
+        total: [
+          { name: 'MochiMaster', score: 38, icon: '🍡', isUser: false },
+          { name: 'EggCracker', score: 24, icon: '🥚', isUser: false },
+          { name: 'MelonSmasher', score: 15, icon: '🍉', isUser: false },
+          { name: 'TomatoKing', score: 8, icon: '🍅', isUser: false }
+        ],
+        combo: [
+          { name: 'FeverChamp', score: 4200, maxCombo: 12, icon: '🌌', isUser: false },
+          { name: 'SpeedPopper', score: 2950, maxCombo: 9, icon: '🥚', isUser: false },
+          { name: 'JellyJiggler', score: 1800, maxCombo: 6, icon: '🍇', isUser: false }
+        ],
+        edge: [
+          { name: 'NervesOfSteel', score: 98.6, icon: '🥚', isUser: false },
+          { name: 'EdgePro', score: 96.2, icon: '🍉', isUser: false },
+          { name: 'CloseCall', score: 92.5, icon: '🍅', isUser: false }
+        ]
+      };
+
+      const SQUISH_WORDS = ['Squish~', 'So soft!', 'Boing!', 'Relief~', 'Jiggle!', 'Bouncy~', 'Squeeze!'];
+      const POP_WORDS = ['💥 POP!!', '💥 BOOM! So Good!', '✨ Stress Gone!', '🫧 SPLAT!'];
+
+      // ==========================================
+      // 2. Persistent Storage
+      // ==========================================
+      const STORAGE_KEY = 'squishy_ball_arcade_en_v1';
+      let savedProfile = {
+        playerName: 'SquishMaster',
+        totalPops: 0,
+        bestComboScore: 0,
+        bestComboMax: 0,
+        bestEdgePct: 0,
+        collectedIds: []
+      };
+
+      function loadProfile() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) savedProfile = Object.assign(savedProfile, JSON.parse(raw));
+        } catch (e) {}
+      }
+
+      function saveProfile() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(savedProfile));
+        } catch (e) {}
+      }
+
+      // ==========================================
+      // 3. Web Audio Synthesizer
+      // ==========================================
+      let audioCtx = null;
+      let soundEnabled = true;
+
+      function initAudio() {
+        if (!soundEnabled) return;
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      function playCrackSound(intensity = 0.7) {
+        if (!soundEnabled) return;
+        initAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const clamped = Math.max(0.2, Math.min(1, intensity));
+        const bufLen = Math.floor(audioCtx.sampleRate * 0.045);
+        const buf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < bufLen; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufLen, 3.2);
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buf;
+        const hp = audioCtx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 1800 + Math.random() * 900;
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.28 * clamped, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        noise.connect(hp);
+        hp.connect(g);
+        g.connect(audioCtx.destination);
+        noise.start(now);
+      }
+
+      function playToolSound(tool) {
+        if (!soundEnabled) return;
+        initAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+
+        if (tool === 'pump') {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(220 + inflateScale * 180, now);
+          osc.frequency.exponentialRampToValueAtTime(480 + inflateScale * 220, now + 0.11);
+          g.gain.setValueAtTime(0.14, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+          osc.connect(g);
+          g.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.14);
+        } else if (tool === 'hammer') {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(190, now);
+          osc.frequency.exponentialRampToValueAtTime(52, now + 0.18);
+          g.gain.setValueAtTime(0.32, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+          osc.connect(g);
+          g.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.21);
+          playCrackSound(0.8);
+        } else if (tool === 'freeze') {
+          [1180, 1560, 2090].forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'sine';
+            const t = now + idx * 0.03;
+            osc.frequency.setValueAtTime(freq, t);
+            g.gain.setValueAtTime(0.07, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+            osc.connect(g);
+            g.connect(audioCtx.destination);
+            osc.start(t);
+            osc.stop(t + 0.24);
+          });
+        } else if (tool === 'needle') {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(1400, now);
+          osc.frequency.exponentialRampToValueAtTime(2400, now + 0.03);
+          g.gain.setValueAtTime(0.18, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+          osc.connect(g);
+          g.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.045);
+        }
+      }
+
+      function playSquishSound(intensity = 0.6) {
+        if (!soundEnabled) return;
+        initAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const clamped = Math.max(0.15, Math.min(1, intensity));
+        const style = frozenAmount > 0.5 ? 'egg' : (currentPreset.soundStyle || 'mochi');
+
+        if (style === 'bubblewrap') {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'sine';
+          const f = 540 + Math.random() * 320;
+          osc.frequency.setValueAtTime(f, now);
+          osc.frequency.exponentialRampToValueAtTime(f * 2.1, now + 0.035);
+          g.gain.setValueAtTime(0.2 * clamped, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+          osc.connect(g);
+          g.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.05);
+          return;
+        }
+
+        if (style === 'egg') {
+          playCrackSound(clamped);
+          const tap = audioCtx.createOscillator();
+          const tg = audioCtx.createGain();
+          tap.type = 'triangle';
+          tap.frequency.setValueAtTime(920 + Math.random() * 180, now);
+          tap.frequency.exponentialRampToValueAtTime(340, now + 0.05);
+          tg.gain.setValueAtTime(0.14 * clamped, now);
+          tg.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          tap.connect(tg);
+          tg.connect(audioCtx.destination);
+          tap.start(now);
+          tap.stop(now + 0.065);
+          return;
+        }
+
+        if (style === 'watermelon') {
+          const thump = audioCtx.createOscillator();
+          const tg = audioCtx.createGain();
+          thump.type = 'sine';
+          thump.frequency.setValueAtTime(145 + Math.random() * 20, now);
+          thump.frequency.exponentialRampToValueAtTime(68, now + 0.13);
+          tg.gain.setValueAtTime(0.24 * clamped, now);
+          tg.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+          thump.connect(tg);
+          tg.connect(audioCtx.destination);
+          thump.start(now);
+          thump.stop(now + 0.16);
+          if (burstTension > 42) playCrackSound(clamped * 0.85);
+          return;
+        }
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = style === 'galaxy' ? 'triangle' : 'sine';
+        const baseFreq = style === 'tomato' ? 280 + Math.random() * 90
+          : style === 'jelly' ? 250 + Math.random() * 80
+          : style === 'galaxy' ? 130 + Math.random() * 40
+          : 185 + Math.random() * 55;
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(
+          style === 'jelly' ? baseFreq * 1.35 : baseFreq * 0.52,
+          now + (style === 'galaxy' ? 0.22 : 0.14)
+        );
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.16 * clamped, now + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + (style === 'galaxy' ? 0.24 : 0.18));
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+
+        const bufferSize = Math.floor(audioCtx.sampleRate * 0.12);
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(600 + clamped * 500, now);
+        filter.frequency.exponentialRampToValueAtTime(280, now + 0.11);
+        filter.Q.value = 2.4;
+        const nGain = audioCtx.createGain();
+        nGain.gain.setValueAtTime(0.08 * clamped, now);
+        nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        noise.connect(filter);
+        filter.connect(nGain);
+        nGain.connect(audioCtx.destination);
+        noise.start(now);
+      }
+
+      function playBoingSound(energy = 0.6) {
+        if (!soundEnabled) return;
+        initAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const clamped = Math.max(0.2, Math.min(1, energy));
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        const f0 = 155 + clamped * 45;
+        osc.frequency.setValueAtTime(f0, now);
+        osc.frequency.exponentialRampToValueAtTime(f0 * 1.9, now + 0.08);
+        osc.frequency.exponentialRampToValueAtTime(f0 * 1.15, now + 0.24);
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 900;
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.14 * clamped, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.28);
+      }
+
+      function playPopSound() {
+        if (!soundEnabled) return;
+        initAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+
+        const sub = audioCtx.createOscillator();
+        const subGain = audioCtx.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(160, now);
+        sub.frequency.exponentialRampToValueAtTime(34, now + 0.16);
+        subGain.gain.setValueAtTime(0.32, now);
+        subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        sub.connect(subGain);
+        subGain.connect(audioCtx.destination);
+        sub.start(now);
+        sub.stop(now + 0.21);
+
+        const snap = audioCtx.createOscillator();
+        const snapGain = audioCtx.createGain();
+        snap.type = 'triangle';
+        snap.frequency.setValueAtTime(420, now);
+        snap.frequency.exponentialRampToValueAtTime(1280, now + 0.045);
+        snapGain.gain.setValueAtTime(0.24, now);
+        snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+        snap.connect(snapGain);
+        snapGain.connect(audioCtx.destination);
+        snap.start(now);
+        snap.stop(now + 0.08);
+
+        const bufLen = Math.floor(audioCtx.sampleRate * 0.22);
+        const buf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < bufLen; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufLen, 1.8);
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buf;
+        const filt = audioCtx.createBiquadFilter();
+        filt.type = 'bandpass';
+        filt.frequency.setValueAtTime(1400, now);
+        filt.frequency.exponentialRampToValueAtTime(320, now + 0.2);
+        filt.Q.value = 1.2;
+        const nGain = audioCtx.createGain();
+        nGain.gain.setValueAtTime(0.26, now);
+        nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        noise.connect(filt);
+        filt.connect(nGain);
+        nGain.connect(audioCtx.destination);
+        noise.start(now);
+
+        [0.05, 0.11, 0.17].forEach((delay, idx) => {
+          const b = audioCtx.createOscillator();
+          const bg = audioCtx.createGain();
+          b.type = 'sine';
+          const f = 520 + idx * 170 + Math.random() * 90;
+          b.frequency.setValueAtTime(f, now + delay);
+          b.frequency.exponentialRampToValueAtTime(f * 1.65, now + delay + 0.04);
+          bg.gain.setValueAtTime(0.001, now + delay);
+          bg.gain.linearRampToValueAtTime(0.09, now + delay + 0.008);
+          bg.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.055);
+          b.connect(bg);
+          bg.connect(audioCtx.destination);
+          b.start(now + delay);
+          b.stop(now + delay + 0.06);
+        });
+      }
+
+      function playRespawnSound() {
+        if (!soundEnabled) return;
+        initAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.12);
+        osc.frequency.exponentialRampToValueAtTime(360, now + 0.24);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.14, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.28);
+      }
+
+      function playZenChime(freqOverride = null) {
+        if (!soundEnabled) return;
+        initAudio();
+        if (!audioCtx) return;
+        const notes = freqOverride ? [freqOverride] : [523.25, 659.25, 783.99, 1046.5];
+        const now = audioCtx.currentTime;
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          const t = now + idx * 0.09;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.08, t + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.7);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(t);
+          osc.stop(t + 0.72);
+        });
+      }
+
+      // ==========================================
+      // 4. Core Physics & Game Mode State
+      // ==========================================
+      const canvas = document.getElementById('squish-canvas');
+      const ctx = canvas.getContext('2d');
+
+      let width = 800;
+      let height = 600;
+      let dpr = 1;
+
+      const NUM_NODES = 30;
+      let baseRadius = 132;
+      let anchorX = 400;
+      let anchorY = 300;
+
+      const centerNode = { x: 400, y: 300, vx: 0, vy: 0 };
+      const nodes = [];
+      let restArea = Math.PI * baseRadius * baseRadius;
+
+      const internalBeads = [];
+      const internalStars = [];
+      const particles = [];
+      const floatingTexts = [];
+      const splatters = [];
+      const shockwaves = [];
+
+      let currentPresetKey = 'mochi';
+      let currentPreset = PRESETS.mochi;
+      let currentMode = 'free';
+      let currentTool = 'hand';
+      let softnessLevel = 6;
+      let showFace = true;
+      let squishCount = 0;
+      let popCount = 0;
+      let stressLevel = 100;
+      let zenReached = false;
+      let hasInteracted = false;
+
+      let burstTension = 0;
+      let isPopped = false;
+      let respawnTimer = null;
+      let respawnScale = 1;
+      let inflateScale = 1;
+      let frozenAmount = 0;
+      let screenShake = 0;
+      let flashAlpha = 0;
+
+      let comboActive = false;
+      let comboTimeLeft = 30.0;
+      let comboScore = 0;
+      let comboPops = 0;
+      let comboStreak = 0;
+      let comboMaxStreak = 0;
+      let comboLastPopTime = 0;
+      let comboInterval = null;
+
+      let edgeWasHolding = false;
+      let edgeStreak = 0;
+
+      let zenStartTime = 0;
+      let zenLastPhase = '';
+      let zenBreathScale = 1;
+
+      const pointer = {
+        active: false,
+        x: 0,
+        y: 0,
+        prevX: 0,
+        prevY: 0,
+        vx: 0,
+        vy: 0,
+        mode: 'none',
+        grabbedIndex: -1,
+        pressTime: 0,
+        lastSoundTime: 0,
+        dragAccum: 0
+      };
+
+      let blinkTimer = 0;
+      let isBlinking = false;
+      let deformationScore = 0;
+      let activeLbTab = 'total';
+
+      // ==========================================
+      // 5. Responsive Safe-Zone Sizing (Phone / iPad / Large Desktop)
+      // ==========================================
+      function initSoftBody() {
+        nodes.length = 0;
+        centerNode.x = anchorX;
+        centerNode.y = anchorY;
+        centerNode.vx = 0;
+        centerNode.vy = 0;
+
+        const rx = baseRadius * (currentPreset.shapeRatioX || 1);
+        const ry = baseRadius * (currentPreset.shapeRatioY || 1);
+        for (let i = 0; i < NUM_NODES; i++) {
+          const angle = (i / NUM_NODES) * Math.PI * 2;
+          const taper = currentPreset.isEgg ? (1 - 0.1 * Math.max(0, -Math.sin(angle))) : 1;
+          nodes.push({
+            angle,
+            x: anchorX + Math.cos(angle) * rx * taper,
+            y: anchorY + Math.sin(angle) * ry,
+            vx: 0,
+            vy: 0
+          });
+        }
+        restArea = computePolygonArea();
+        initInternalDecor();
+      }
+
+      function initInternalDecor() {
+        internalBeads.length = 0;
+        const beadPalette = ['#fb7185', '#fbbf24', '#34d399', '#38bdf8', '#a78bfa', '#f472b6'];
+        for (let i = 0; i < 24; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = Math.sqrt(Math.random()) * 0.72;
+          internalBeads.push({
+            relX: Math.cos(a) * r,
+            relY: Math.sin(a) * r,
+            ox: 0, oy: 0, vx: 0, vy: 0,
+            size: 0.08 + Math.random() * 0.055,
+            color: beadPalette[i % beadPalette.length]
+          });
+        }
+        internalStars.length = 0;
+        for (let i = 0; i < 34; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = Math.sqrt(Math.random()) * 0.82;
+          internalStars.push({
+            relX: Math.cos(a) * r,
+            relY: Math.sin(a) * r,
+            size: 1.4 + Math.random() * 2.6,
+            phase: Math.random() * Math.PI * 2,
+            speed: 0.02 + Math.random() * 0.035
+          });
+        }
+      }
+
+      function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        width = Math.max(300, rect.width);
+        height = Math.max(300, rect.height);
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // Measure real rendered UI chrome to center the ball in the exact safe zone!
+        const topEl = document.getElementById('top-ui');
+        const botEl = document.getElementById('bottom-ui');
+        const rightDock = document.getElementById('tools-dock-desktop');
+
+        const topPad = topEl ? topEl.getBoundingClientRect().height + 8 : 96;
+        const botPad = botEl ? botEl.getBoundingClientRect().height + 8 : 96;
+        const rightPad = (rightDock && width >= 640 && currentMode !== 'zen') ? 76 : 16;
+
+        const safeH = Math.max(150, height - topPad - botPad);
+        const safeW = Math.max(180, width - rightPad - 16);
+
+        const prevAnchorX = anchorX;
+        const prevAnchorY = anchorY;
+        const prevRadius = baseRadius;
+
+        // Slightly shift left on medium tablets if right dock is present, centered on wide desktops & phones
+        anchorX = width >= 640 && width < 1024 && currentMode !== 'zen'
+          ? (width - rightPad) * 0.52
+          : width * 0.5;
+        anchorY = topPad + safeH * 0.5;
+
+        const maxCap = width >= 1440 ? 168 : width >= 768 ? 148 : 118;
+        baseRadius = Math.max(66, Math.min(maxCap, Math.min(safeW, safeH) * 0.31));
+
+        if (nodes.length === 0) {
+          initSoftBody();
+        } else {
+          const scale = baseRadius / prevRadius;
+          centerNode.x = anchorX + (centerNode.x - prevAnchorX) * scale;
+          centerNode.y = anchorY + (centerNode.y - prevAnchorY) * scale;
+          for (let i = 0; i < NUM_NODES; i++) {
+            nodes[i].x = anchorX + (nodes[i].x - prevAnchorX) * scale;
+            nodes[i].y = anchorY + (nodes[i].y - prevAnchorY) * scale;
+          }
+          const rx = baseRadius * (currentPreset.shapeRatioX || 1);
+          const ry = baseRadius * (currentPreset.shapeRatioY || 1);
+          restArea = Math.PI * rx * ry;
+        }
+      }
+
+      function computePolygonArea() {
+        let area = 0;
+        for (let i = 0; i < NUM_NODES; i++) {
+          const p1 = nodes[i];
+          const p2 = nodes[(i + 1) % NUM_NODES];
+          area += p1.x * p2.y - p2.x * p1.y;
+        }
+        return Math.abs(area) * 0.5;
+      }
+
+      // ==========================================
+      // 6. Toast, Gacha, Unlocks & Leaderboard
+      // ==========================================
+      let toastTimeout = null;
+      function showToast(msg, colorClass = 'bg-emerald-500/95') {
+        const toast = document.getElementById('zen-toast');
+        const inner = document.getElementById('zen-toast-inner');
+        if (!toast || !inner) return;
+        inner.className = `rounded-2xl ${colorClass} px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-lg backdrop-blur-md text-center`;
+        inner.textContent = msg;
+        toast.style.opacity = '1';
+        toast.style.transform = 'translate(-50%, 0) scale(1)';
+        if (toastTimeout) clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translate(-50%, -8px) scale(0.95)';
+        }, 2800);
+      }
+
+      function isPresetUnlocked(key) {
+        if (!UNLOCK_THRESHOLDS[key]) return true;
+        return savedProfile.totalPops >= UNLOCK_THRESHOLDS[key];
+      }
+
+      function updateUnlockUI() {
+        const total = savedProfile.totalPops;
+        const unlockSpan = document.getElementById('unlock-pop-total');
+        if (unlockSpan) unlockSpan.textContent = total;
+
+        Object.entries(UNLOCK_THRESHOLDS).forEach(([key, req]) => {
+          const btn = document.getElementById('preset-' + key);
+          const chip = document.getElementById('unlock-chip-' + key);
+          const unlocked = total >= req;
+          const shortName = key === 'bubblewrap' ? 'Bubble' : key === 'boba' ? 'Boba' : 'Cheese';
+          if (btn) {
+            btn.classList.toggle('preset-locked', !unlocked);
+            const iconSpan = btn.querySelector('span[aria-hidden]');
+            if (iconSpan) iconSpan.textContent = unlocked ? PRESETS[key].icon : '🔒';
+          }
+          if (chip) {
+            chip.textContent = unlocked
+              ? `✅ ${PRESETS[key].icon} ${shortName}`
+              : `🔒 ${shortName} (${total}/${req})`;
+          }
+        });
+
+        const badge = document.getElementById('collection-badge');
+        if (badge) badge.textContent = `${savedProfile.collectedIds.length}/${GACHA_ITEMS.length}`;
+      }
+
+      function dropGachaItem() {
+        const uncollected = GACHA_ITEMS.filter((it) => !savedProfile.collectedIds.includes(it.id));
+        const pool = uncollected.length > 0 && Math.random() < 0.72 ? uncollected : GACHA_ITEMS;
+        const item = pool[Math.floor(Math.random() * pool.length)];
+        const isNew = !savedProfile.collectedIds.includes(item.id);
+
+        if (isNew) {
+          savedProfile.collectedIds.push(item.id);
+          saveProfile();
+          updateUnlockUI();
+          showToast(`🎁 New Prize! ${item.icon} ${item.name} [${item.rarity}]`, 'bg-fuchsia-600/95');
+        } else {
+          spawnFloatingWord(centerNode.x, centerNode.y - 46, `${item.icon} ${item.name}`);
+        }
+      }
+
+      function checkSecretUnlocks(prevTotal, newTotal) {
+        Object.entries(UNLOCK_THRESHOLDS).forEach(([key, req]) => {
+          if (prevTotal < req && newTotal >= req) {
+            const label = key === 'bubblewrap' ? '🫧 Bubble Wrap' : key === 'boba' ? '🧋 Boba Milk Tea' : '🧀 Stretchy Cheese';
+            setTimeout(() => {
+              showToast(`🎉 Secret Unlocked: ${label}! Try it below!`, 'bg-amber-500/95');
+              playZenChime();
+            }, 600);
+          }
+        });
+      }
+
+      function renderLeaderboard() {
+        const listEl = document.getElementById('leaderboard-list');
+        if (!listEl) return;
+
+        let rows = [];
+        if (activeLbTab === 'total') {
+          rows = DEFAULT_LEADERBOARD.total.map((r) => ({ ...r }));
+          rows.push({
+            name: savedProfile.playerName || 'SquishMaster',
+            score: savedProfile.totalPops,
+            icon: currentPreset.icon,
+            isUser: true
+          });
+          rows.sort((a, b) => b.score - a.score);
+        } else if (activeLbTab === 'combo') {
+          rows = DEFAULT_LEADERBOARD.combo.map((r) => ({ ...r }));
+          if (savedProfile.bestComboScore > 0) {
+            rows.push({
+              name: savedProfile.playerName || 'SquishMaster',
+              score: savedProfile.bestComboScore,
+              maxCombo: savedProfile.bestComboMax,
+              icon: currentPreset.icon,
+              isUser: true
+            });
+          }
+          rows.sort((a, b) => b.score - a.score);
+        } else {
+          rows = DEFAULT_LEADERBOARD.edge.map((r) => ({ ...r }));
+          if (savedProfile.bestEdgePct > 0) {
+            rows.push({
+              name: savedProfile.playerName || 'SquishMaster',
+              score: savedProfile.bestEdgePct,
+              icon: currentPreset.icon,
+              isUser: true
+            });
+          }
+          rows.sort((a, b) => b.score - a.score);
+        }
+
+        const medals = ['🥇', '🥈', '🥉'];
+        listEl.innerHTML = rows.map((r, idx) => {
+          const rankDisplay = medals[idx] || `#${idx + 1}`;
+          const valDisplay = activeLbTab === 'total'
+            ? `${r.score} pops`
+            : activeLbTab === 'combo'
+              ? `${r.score.toLocaleString()} pts (x${r.maxCombo || 1})`
+              : `${r.score.toFixed(1)}%`;
+          const highlight = r.isUser ? 'bg-rose-50 border-rose-200 ring-1 ring-rose-300' : 'bg-slate-50 border-slate-100';
+          return `
+            <div class="flex items-center justify-between rounded-2xl border px-3 py-2 ${highlight}">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-6 text-center text-sm font-black">${rankDisplay}</span>
+                <span class="text-lg">${r.icon}</span>
+                <span class="truncate text-sm font-bold ${r.isUser ? 'text-rose-700' : 'text-slate-700'}">
+                  ${escapeHtml(r.name)}${r.isUser ? ' (You)' : ''}
+                </span>
+              </div>
+              <span class="shrink-0 text-sm font-extrabold tabular-nums ${r.isUser ? 'text-rose-600' : 'text-slate-800'}">${valDisplay}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderCollectionGrid() {
+        const grid = document.getElementById('collection-grid');
+        if (!grid) return;
+        grid.innerHTML = GACHA_ITEMS.map((it) => {
+          const owned = savedProfile.collectedIds.includes(it.id);
+          const rarityColor = it.rarity === 'SSR' ? 'text-amber-600 bg-amber-100' : it.rarity === 'SR' ? 'text-purple-600 bg-purple-100' : 'text-slate-500 bg-slate-200';
+          return `
+            <div class="flex flex-col items-center justify-center rounded-2xl border p-2.5 text-center ${owned ? 'bg-white border-rose-100 shadow-sm' : 'bg-slate-100 border-slate-200 opacity-55'}">
+              <span class="text-2xl mb-1">${owned ? it.icon : '❓'}</span>
+              <span class="text-[11px] font-bold text-slate-700 truncate w-full">${owned ? it.name : 'Locked'}</span>
+              <span class="mt-1 rounded-full px-1.5 py-0.2 text-[9px] font-bold ${rarityColor}">${it.rarity}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
+      // ==========================================
+      // 7. Particles, Words & Meters
+      // ==========================================
+      function spawnParticles(x, y, count = 8, speed = 4, customColor = null) {
+        const colors = customColor ? [customColor, '#ffffff'] : currentPreset.particleColors;
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const spd = (0.4 + Math.random() * 0.9) * speed;
+          particles.push({
+            x, y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 1.2,
+            size: 3 + Math.random() * 4.5,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            alpha: 1,
+            life: 0,
+            maxLife: 28 + Math.random() * 20
+          });
+        }
+      }
+
+      function spawnFloatingWord(x, y, text) {
+        floatingTexts.push({
+          x: x + (Math.random() - 0.5) * 40,
+          y: y - 10,
+          vy: -1.4 - Math.random() * 0.6,
+          text: text || SQUISH_WORDS[Math.floor(Math.random() * SQUISH_WORDS.length)],
+          alpha: 1,
+          life: 0,
+          maxLife: 48
+        });
+      }
+
+      function registerSquish(amount = 1, fxX = anchorX, fxY = anchorY - baseRadius * 0.5, customWord = null) {
+        if (!hasInteracted) {
+          hasInteracted = true;
+          const hint = document.getElementById('hint-pill');
+          if (hint) {
+            hint.style.opacity = '0';
+            setTimeout(() => { hint.classList.add('hidden'); resizeCanvas(); }, 400);
+          }
+        }
+        squishCount += amount;
+        const sqEl = document.getElementById('squish-count');
+        if (sqEl) sqEl.textContent = squishCount;
+
+        if (stressLevel > 0) {
+          stressLevel = Math.max(0, stressLevel - amount * 4);
+          updateStressUI();
+          if (stressLevel === 0 && !zenReached) {
+            zenReached = true;
+            playZenChime();
+            spawnParticles(centerNode.x, centerNode.y, 26, 6.5);
+            showToast('✨ Stress cleared! Enjoy total Zen relaxation.', 'bg-emerald-500/95');
+          }
+        }
+        if (customWord || Math.random() < 0.36) {
+          spawnFloatingWord(fxX, fxY, customWord);
+        }
+      }
+
+      function updateStressUI() {
+        const bar = document.getElementById('stress-bar');
+        const pct = document.getElementById('stress-percent');
+        const lbl = document.getElementById('stress-label');
+        bar.style.width = stressLevel + '%';
+        pct.textContent = stressLevel + '%';
+
+        if (stressLevel === 0) {
+          lbl.textContent = 'Totally Zen ✨';
+          bar.style.background = 'linear-gradient(90deg, #34d399, #10b981)';
+        } else if (stressLevel <= 35) {
+          lbl.textContent = 'Feeling Calm';
+          bar.style.background = 'linear-gradient(90deg, #34d399, #38bdf8)';
+        } else if (stressLevel <= 70) {
+          lbl.textContent = 'Relaxing...';
+          bar.style.background = 'linear-gradient(90deg, #fbbf24, #34d399)';
+        } else {
+          lbl.textContent = 'Stress Level';
+          bar.style.background = 'linear-gradient(90deg, #fb7185, #f59e0b)';
+        }
+      }
+
+      function updateBurstUI() {
+        const bar = document.getElementById('burst-bar');
+        const pct = document.getElementById('burst-percent');
+        const lbl = document.getElementById('burst-label');
+        const clamped = Math.max(0, Math.min(100, burstTension));
+        const stages = currentPreset.stageLabels || ['💥 Burst Charge', '⚡ Charging...', '🔥 About to Pop!!'];
+
+        if (currentMode === 'zen') {
+          if (bar) {
+            bar.style.width = '100%';
+            bar.style.background = 'linear-gradient(90deg, #38bdf8, #34d399)';
+          }
+          if (pct) pct.textContent = 'ZEN';
+          if (lbl) lbl.textContent = '🌬️ Calm Breathing';
+          return;
+        }
+
+        if (bar) {
+          bar.style.width = clamped.toFixed(1) + '%';
+          if (frozenAmount > 0.5) {
+            bar.style.background = 'linear-gradient(90deg, #38bdf8, #818cf8)';
+          } else if (clamped >= 72) {
+            bar.style.background = 'linear-gradient(90deg, #f97316, #ef4444)';
+          } else if (clamped >= 35) {
+            bar.style.background = 'linear-gradient(90deg, #fbbf24, #f97316)';
+          } else {
+            bar.style.background = `linear-gradient(90deg, ${currentPreset.accent}, #f43f5e)`;
+          }
+        }
+        if (pct) pct.textContent = (currentMode === 'edge' ? clamped.toFixed(1) : Math.round(clamped)) + '%';
+        if (lbl) {
+          if (frozenAmount > 0.5) lbl.textContent = '❄️ Frozen Brittle! Smash!';
+          else lbl.textContent = clamped >= 72 ? stages[2] : clamped >= 32 ? stages[1] : stages[0];
+        }
+      }
+
+      function emitSqueezePhenomenon(x, y) {
+        if (frozenAmount > 0.45) {
+          spawnParticles(x, y, 4, 3.8, '#bae6fd');
+          return;
+        }
+        if (currentPreset.isEgg && burstTension > 20) {
+          for (let i = 0; i < 3; i++) {
+            particles.push({
+              x: x + (Math.random() - 0.5) * 24,
+              y: y + (Math.random() - 0.5) * 24,
+              vx: (Math.random() - 0.5) * 5,
+              vy: -2 - Math.random() * 3,
+              size: 2.5 + Math.random() * 2.5,
+              color: '#fffbeb',
+              alpha: 1, life: 0, maxLife: 24
+            });
+          }
+        } else if (currentPreset.tomatoStem && burstTension > 28) {
+          const count = burstTension > 62 ? 6 : 3;
+          for (let i = 0; i < count; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 3.5 + Math.random() * 5.5;
+            particles.push({
+              x, y,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 1.5,
+              size: 2.5 + Math.random() * 3.5,
+              color: i === 0 ? '#fde047' : '#ef4444',
+              alpha: 0.95, life: 0, maxLife: 28
+            });
+          }
+        } else if (currentPreset.isMochi) {
+          for (let i = 0; i < 4; i++) {
+            particles.push({
+              x: x + (Math.random() - 0.5) * 30,
+              y: y + (Math.random() - 0.5) * 20,
+              vx: (Math.random() - 0.5) * 1.8,
+              vy: -0.6 - Math.random() * 1.2,
+              size: 5 + Math.random() * 6,
+              color: 'rgba(255, 255, 255, 0.75)',
+              alpha: 0.75, life: 0, maxLife: 38
+            });
+          }
+        } else if (currentPreset.watermelonStripes && burstTension > 48) {
+          for (let i = 0; i < 4; i++) {
+            particles.push({
+              x: centerNode.x + (Math.random() - 0.5) * 20,
+              y: centerNode.y + (Math.random() - 0.5) * 30,
+              vx: (Math.random() - 0.5) * 4,
+              vy: -2.5 - Math.random() * 2,
+              size: 3 + Math.random() * 2,
+              color: '#f43f5e',
+              alpha: 0.9, life: 0, maxLife: 24
+            });
+          }
+        }
+      }
+
+      function addBurstTension(rawDelta, fxX = centerNode.x, fxY = centerNode.y) {
+        if (isPopped || currentMode === 'zen') return;
+        const frozenBoost = frozenAmount > 0.5 ? 2.2 : 1;
+        const rate = (currentPreset.tensionRate || 1) * frozenBoost;
+        const prev = burstTension;
+        burstTension = Math.min(100, burstTension + rawDelta * rate);
+        updateBurstUI();
+
+        if (currentPreset.isEgg || currentPreset.watermelonStripes || frozenAmount > 0.5) {
+          if ((prev < 35 && burstTension >= 35) || (prev < 70 && burstTension >= 70)) {
+            playCrackSound(0.95);
+            screenShake = Math.max(screenShake, 7);
+            emitSqueezePhenomenon(fxX, fxY);
+          }
+        }
+        if (burstTension >= 100) {
+          triggerPop();
+        }
+      }
+
+      // ==========================================
+      // 8. Pop Explosion & Mode Hooks
+      // ==========================================
+      function triggerPop() {
+        if (isPopped || currentMode === 'zen') return;
+        initAudio();
+        isPopped = true;
+        pointer.active = false;
+        pointer.mode = 'none';
+        pointer.grabbedIndex = -1;
+
+        const wasFrozen = frozenAmount > 0.5;
+        burstTension = 0;
+        inflateScale = 1;
+        frozenAmount = 0;
+        updateBurstUI();
+
+        popCount += 1;
+        document.getElementById('pop-count').textContent = popCount;
+
+        const prevTotal = savedProfile.totalPops;
+        savedProfile.totalPops += 1;
+        saveProfile();
+        updateUnlockUI();
+        checkSecretUnlocks(prevTotal, savedProfile.totalPops);
+
+        if (!hasInteracted) {
+          hasInteracted = true;
+          const hint = document.getElementById('hint-pill');
+          if (hint) {
+            hint.style.opacity = '0';
+            setTimeout(() => { hint.classList.add('hidden'); resizeCanvas(); }, 400);
+          }
+        }
+
+        if (currentMode === 'edge') {
+          edgeWasHolding = false;
+          edgeStreak = 0;
+          updateModeBanner();
+          showToast('💥 POPPED! Over 100% — try stopping at 90%–99%!', 'bg-rose-600/95');
+        }
+
+        if (currentMode === 'combo') {
+          if (!comboActive) startComboRound();
+          const now = performance.now();
+          if (now - comboLastPopTime < 2800) comboStreak += 1;
+          else comboStreak = 1;
+          comboLastPopTime = now;
+          if (comboStreak > comboMaxStreak) comboMaxStreak = comboStreak;
+          comboPops += 1;
+          const isFever = comboStreak >= 5;
+          const pts = 100 * comboStreak * (isFever ? 2 : 1);
+          comboScore += pts;
+          updateModeBanner();
+          spawnFloatingWord(centerNode.x, centerNode.y - 45, isFever ? `🌈 FEVER +${pts}!` : `⚡ x${comboStreak} +${pts}`);
+        } else if (currentMode === 'free') {
+          dropGachaItem();
+        }
+
+        if (stressLevel > 0) {
+          stressLevel = Math.max(0, stressLevel - 25);
+          updateStressUI();
+          if (stressLevel === 0 && !zenReached) {
+            zenReached = true;
+            setTimeout(() => playZenChime(), 260);
+          }
+        }
+
+        playPopSound();
+        if (wasFrozen) playCrackSound(1.0);
+        screenShake = 18;
+        flashAlpha = 0.52;
+
+        const cx = centerNode.x;
+        const cy = centerNode.y;
+
+        shockwaves.push({
+          x: cx, y: cy,
+          r: baseRadius * 0.45,
+          maxR: baseRadius * 2.8,
+          alpha: 0.9,
+          lineWidth: 10,
+          color: wasFrozen ? '#38bdf8' : currentPreset.accent
+        });
+        shockwaves.push({
+          x: cx, y: cy,
+          r: baseRadius * 0.25,
+          maxR: baseRadius * 2.1,
+          alpha: 0.75,
+          lineWidth: 5,
+          color: '#ffffff'
+        });
+
+        const splatColors = wasFrozen
+          ? ['#e0f2fe', '#7dd3fc', '#38bdf8', '#ffffff']
+          : (currentPreset.splatColors || [currentPreset.innerColor, currentPreset.midColor, currentPreset.outerColor, ...currentPreset.particleColors]);
+
+        const splatCount = currentMode === 'combo' && comboStreak >= 5 ? 54 : 42;
+        for (let i = 0; i < splatCount; i++) {
+          const angle = (i / splatCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.28;
+          const speed = 6 + Math.random() * 14;
+          const isWatermelonSeed = !wasFrozen && currentPreset.watermelonStripes && i % 5 === 0;
+          const isTomatoSeed = !wasFrozen && currentPreset.tomatoStem && i % 6 === 0;
+          const isBobaPearl = !wasFrozen && currentPreset.isBoba && i % 3 === 0;
+          splatters.push({
+            x: cx + Math.cos(angle) * (baseRadius * (0.2 + Math.random() * 0.6)),
+            y: cy + Math.sin(angle) * (baseRadius * (0.2 + Math.random() * 0.6)),
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 3.5,
+            radius: isBobaPearl ? 10 : isWatermelonSeed ? 5.5 : isTomatoSeed ? 4.5 : (6 + Math.random() * 14),
+            color: isBobaPearl ? '#292524' : isWatermelonSeed ? '#1e293b' : isTomatoSeed ? '#fef08a' : splatColors[Math.floor(Math.random() * splatColors.length)],
+            alpha: 1,
+            life: 0,
+            maxLife: 58 + Math.random() * 32,
+            isStar: !wasFrozen && currentPreset.stars && i % 3 === 0,
+            isBead: !wasFrozen && currentPreset.beads && i % 2 === 0,
+            isSeed: isWatermelonSeed || isTomatoSeed,
+            isShellShard: wasFrozen
+          });
+        }
+
+        if (!wasFrozen && currentPreset.isEgg) {
+          playCrackSound(1.0);
+          splatters.push({
+            x: cx, y: cy,
+            vx: (Math.random() - 0.5) * 4.5,
+            vy: -7.8,
+            radius: baseRadius * 0.29,
+            color: '#f59e0b',
+            alpha: 1, life: 0, maxLife: 94,
+            isYolk: true
+          });
+          for (let k = 0; k < 10; k++) {
+            const ang = (k / 10) * Math.PI * 2 + Math.random() * 0.3;
+            const spd = 7 + Math.random() * 9;
+            splatters.push({
+              x: cx + Math.cos(ang) * baseRadius * 0.4,
+              y: cy + Math.sin(ang) * baseRadius * 0.4,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 4,
+              radius: 9 + Math.random() * 7,
+              color: '#fffbeb',
+              alpha: 1, life: 0, maxLife: 70,
+              isShellShard: true
+            });
+          }
+        }
+
+        spawnParticles(cx, cy, 28, 8.5, wasFrozen ? '#7dd3fc' : null);
+        spawnFloatingWord(cx, cy - 16, wasFrozen ? '❄️ ICE SHATTER!!' : (currentPreset.popWord || POP_WORDS[Math.floor(Math.random() * POP_WORDS.length)]));
+
+        const delayMs = currentMode === 'combo' ? 420 : (currentPreset.respawnMs || 1150);
+        if (respawnTimer) clearTimeout(respawnTimer);
+        respawnTimer = setTimeout(respawnBall, delayMs);
+      }
+
+      function respawnBall() {
+        if (respawnTimer) { clearTimeout(respawnTimer); respawnTimer = null; }
+        isPopped = false;
+        respawnScale = 0.08;
+        inflateScale = 1;
+        frozenAmount = 0;
+        initSoftBody();
+        for (let i = 0; i < NUM_NODES; i++) {
+          nodes[i].vx += Math.cos(nodes[i].angle) * 6.5;
+          nodes[i].vy += Math.sin(nodes[i].angle) * 6.5;
+        }
+        playRespawnSound();
+      }
+
+      // ==========================================
+      // 9. Game Modes Management
+      // ==========================================
+      function stopComboTimer() {
+        if (comboInterval) { clearInterval(comboInterval); comboInterval = null; }
+      }
+
+      function startComboRound() {
+        stopComboTimer();
+        comboActive = true;
+        comboTimeLeft = 30.0;
+        comboScore = 0;
+        comboPops = 0;
+        comboStreak = 0;
+        comboMaxStreak = 0;
+        comboLastPopTime = 0;
+        if (isPopped) respawnBall();
+        burstTension = 0;
+        updateBurstUI();
+        updateModeBanner();
+
+        comboInterval = setInterval(() => {
+          comboTimeLeft = Math.max(0, comboTimeLeft - 0.1);
+          updateModeBanner();
+          if (comboTimeLeft <= 0) finishComboRound();
+        }, 100);
+      }
+
+      function finishComboRound() {
+        stopComboTimer();
+        comboActive = false;
+        updateModeBanner();
+
+        if (comboScore > savedProfile.bestComboScore) {
+          savedProfile.bestComboScore = comboScore;
+          savedProfile.bestComboMax = comboMaxStreak;
+          saveProfile();
+        }
+
+        document.getElementById('res-combo-score').textContent = comboScore.toLocaleString();
+        document.getElementById('res-combo-pops').textContent = comboPops;
+        document.getElementById('res-combo-max').textContent = 'x' + comboMaxStreak;
+        const m = document.getElementById('modal-combo-result');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+        playZenChime();
+      }
+
+      function evaluateEdgeAttempt(pct) {
+        if (pct < 20) return;
+        let grade = '';
+        let color = 'bg-slate-700/95';
+        if (pct >= 95) {
+          grade = `🏆 GODLIKE ${pct.toFixed(1)}%! (S+)`;
+          color = 'bg-amber-500/95';
+          edgeStreak += 1;
+          playZenChime();
+        } else if (pct >= 90) {
+          grade = `✨ AWESOME ${pct.toFixed(1)}%! (A)`;
+          color = 'bg-emerald-500/95';
+          edgeStreak += 1;
+          playZenChime(783.99);
+        } else if (pct >= 80) {
+          grade = `👍 Nice Control ${pct.toFixed(1)}%! (B)`;
+          color = 'bg-sky-500/95';
+        } else {
+          grade = `😅 Too safe (${pct.toFixed(1)}%) — push closer to 99%!`;
+        }
+
+        if (pct > savedProfile.bestEdgePct) {
+          savedProfile.bestEdgePct = Number(pct.toFixed(1));
+          saveProfile();
+        }
+        showToast(grade, color);
+        burstTension = 0;
+        updateBurstUI();
+        updateModeBanner();
+      }
+
+      function updateModeBanner() {
+        const banner = document.getElementById('mode-banner');
+        const content = document.getElementById('mode-banner-content');
+        if (!banner || !content) return;
+
+        if (currentMode === 'free') {
+          banner.classList.add('hidden');
+          resizeCanvas();
+          return;
+        }
+        banner.classList.remove('hidden');
+
+        if (currentMode === 'combo') {
+          const isFever = comboStreak >= 5;
+          content.innerHTML = `
+            <span class="tabular-nums ${comboTimeLeft <= 5 ? 'text-rose-600 font-black' : ''}">⏱️ ${comboTimeLeft.toFixed(1)}s</span>
+            <span>🏆 ${comboScore.toLocaleString()} pts</span>
+            <span class="${isFever ? 'text-fuchsia-600 font-black' : 'text-amber-600'}">${isFever ? '🌈 FEVER ' : ''}x${comboStreak}</span>
+            <button id="btn-combo-start" type="button" class="rounded-xl bg-rose-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-rose-600">
+              ${comboActive ? 'Restart' : 'Start 30s'}
+            </button>
+          `;
+          const btn = document.getElementById('btn-combo-start');
+          if (btn) btn.addEventListener('click', startComboRound);
+        } else if (currentMode === 'edge') {
+          content.innerHTML = `
+            <span>🥚 Release at <strong>90%–99%</strong> without popping!</span>
+            <span class="text-amber-600 font-bold">Best: ${savedProfile.bestEdgePct ? savedProfile.bestEdgePct.toFixed(1) + '%' : '--'}</span>
+            <span class="text-emerald-600 font-bold">Streak: ${edgeStreak}</span>
+          `;
+        } else if (currentMode === 'zen') {
+          content.innerHTML = `<span id="zen-phase-text">🌬️ Inhale (4s) — Expand slowly...</span>`;
+        }
+        resizeCanvas();
+      }
+
+      function setMode(mode) {
+        stopComboTimer();
+        comboActive = false;
+        currentMode = mode;
+
+        document.querySelectorAll('.mode-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.mode === mode);
+        });
+
+        const dockDesktop = document.getElementById('tools-dock-desktop');
+        const dockMobile = document.getElementById('tools-dock-mobile');
+        if (dockDesktop) dockDesktop.classList.toggle('sm:flex', mode !== 'zen');
+        if (dockMobile) dockMobile.classList.toggle('hidden', mode === 'zen');
+
+        const hint = document.getElementById('hint-pill');
+        if (hint) hint.classList.add('hidden');
+
+        if (isPopped) respawnBall();
+        burstTension = 0;
+        inflateScale = 1;
+        frozenAmount = 0;
+
+        if (mode === 'zen') {
+          zenStartTime = performance.now();
+          zenLastPhase = '';
+        } else if (mode === 'combo') {
+          comboTimeLeft = 30.0;
+          comboScore = 0;
+          comboPops = 0;
+          comboStreak = 0;
+        }
+
+        updateBurstUI();
+        updateModeBanner();
+      }
+
+      function setTool(tool) {
+        currentTool = tool;
+        document.querySelectorAll('.tool-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.tool === tool);
+        });
+        const cursors = { hand: 'grab', pump: 'pointer', hammer: 'crosshair', needle: 'crosshair', freeze: 'cell' };
+        canvas.style.cursor = cursors[tool] || 'grab';
+      }
+
+      // ==========================================
+      // 10. Physics Step
+      // ==========================================
+      function stepPhysics() {
+        if (screenShake > 0.1) screenShake *= 0.84;
+        else screenShake = 0;
+
+        if (flashAlpha > 0.01) flashAlpha *= 0.85;
+        else flashAlpha = 0;
+
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.r += (sw.maxR - sw.r) * 0.16 + 4;
+          sw.alpha *= 0.88;
+          sw.lineWidth *= 0.92;
+          if (sw.alpha < 0.02 || sw.r >= sw.maxR) shockwaves.splice(i, 1);
+        }
+
+        for (let i = splatters.length - 1; i >= 0; i--) {
+          const s = splatters[i];
+          s.x += s.vx; s.y += s.vy;
+          s.vy += 0.34; s.vx *= 0.985;
+          if (s.x < s.radius) { s.x = s.radius; s.vx *= -0.6; }
+          if (s.x > width - s.radius) { s.x = width - s.radius; s.vx *= -0.6; }
+          if (s.y > height - s.radius) { s.y = height - s.radius; s.vy *= -0.52; s.vx *= 0.86; }
+          s.life++;
+          if (s.life > s.maxLife * 0.65) {
+            s.alpha = Math.max(0, 1 - (s.life - s.maxLife * 0.65) / (s.maxLife * 0.35));
+          }
+          if (s.life >= s.maxLife) splatters.splice(i, 1);
+        }
+
+        if (!isPopped && respawnScale < 1) {
+          respawnScale += (1 - respawnScale) * 0.22;
+          if (1 - respawnScale < 0.005) respawnScale = 1;
+        }
+
+        if (currentMode === 'zen') {
+          const elapsed = ((performance.now() - zenStartTime) / 1000) % 12;
+          let phaseText = '';
+          if (elapsed < 4) {
+            const t = elapsed / 4;
+            zenBreathScale = 0.84 + 0.34 * (0.5 - 0.5 * Math.cos(Math.PI * t));
+            phaseText = `🌬️ Inhale (${Math.ceil(4 - elapsed)}s) — Expand slowly`;
+            if (zenLastPhase !== 'in') { zenLastPhase = 'in'; playZenChime(440); }
+          } else if (elapsed < 6) {
+            zenBreathScale = 1.18;
+            phaseText = `✨ Hold (${Math.ceil(6 - elapsed)}s) — Stay still`;
+            if (zenLastPhase !== 'hold') zenLastPhase = 'hold';
+          } else {
+            const t = (elapsed - 6) / 6;
+            zenBreathScale = 1.18 - 0.34 * (0.5 - 0.5 * Math.cos(Math.PI * t));
+            phaseText = `🍃 Exhale (${Math.ceil(12 - elapsed)}s) — Relax gently`;
+            if (zenLastPhase !== 'out') { zenLastPhase = 'out'; playZenChime(329.63); }
+          }
+          const zEl = document.getElementById('zen-phase-text');
+          if (zEl) zEl.textContent = phaseText;
+        } else {
+          zenBreathScale = 1;
+        }
+
+        if (isPopped) {
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.x += p.vx; p.y += p.vy;
+            p.vy += 0.12; p.vx *= 0.96;
+            p.life++;
+            p.alpha = Math.max(0, 1 - p.life / p.maxLife);
+            if (p.life >= p.maxLife) particles.splice(i, 1);
+          }
+          for (let i = floatingTexts.length - 1; i >= 0; i--) {
+            const ft = floatingTexts[i];
+            ft.y += ft.vy;
+            ft.life++;
+            ft.alpha = Math.max(0, 1 - ft.life / ft.maxLife);
+            if (ft.life >= ft.maxLife) floatingTexts.splice(i, 1);
+          }
+          return;
+        }
+
+        if (pointer.active && currentMode !== 'zen') {
+          const distToCenter = Math.hypot(pointer.x - centerNode.x, pointer.y - centerNode.y);
+          if (distToCenter < baseRadius * 1.55) {
+            if (currentTool === 'pump') {
+              inflateScale = Math.min(1.48, inflateScale + 0.006);
+              addBurstTension(0.95, pointer.x, pointer.y);
+            } else if (currentTool === 'freeze') {
+              frozenAmount = Math.min(1, frozenAmount + 0.018);
+              updateBurstUI();
+              if (Math.random() < 0.25) spawnParticles(pointer.x, pointer.y, 2, 2.4, '#bae6fd');
+            } else if (currentTool === 'hand') {
+              const holdInc = (currentPreset.holdRate || 0.5) * (deformationScore > 0.18 ? 1.45 : 1.0);
+              addBurstTension(holdInc, pointer.x, pointer.y);
+              if (Math.random() < 0.14) emitSqueezePhenomenon(pointer.x, pointer.y);
+            }
+            if (isPopped) return;
+          }
+        } else if (burstTension > 0 && currentMode !== 'edge' && (currentPreset.tensionDecay || 0) > 0) {
+          burstTension = Math.max(0, burstTension - currentPreset.tensionDecay);
+          updateBurstUI();
+        }
+
+        const feverScale = currentMode === 'combo' && comboStreak >= 5 ? 1.18 : 1;
+        const activeScale = inflateScale * feverScale * zenBreathScale;
+
+        const tomatoBruiseSoften = currentPreset.tomatoStem ? (1 - (burstTension / 100) * 0.45) : 1;
+        const freezeStiff = frozenAmount > 0.5 ? 2.6 : 1;
+        const softFactor = (1.45 - (softnessLevel - 1) * 0.085) * tomatoBruiseSoften * freezeStiff;
+        const kRadial = Math.min(0.42, currentPreset.stiffness * softFactor);
+        const kEdge = Math.min(0.45, 0.24 * softFactor);
+        const kBend = Math.min(0.25, 0.08 * softFactor);
+        const damping = Math.min(0.955, currentPreset.damping + (softnessLevel - 6) * 0.004);
+        const pressureK = currentPreset.pressure;
+
+        const effR = baseRadius * activeScale;
+        const restEdgeLen = 2 * effR * Math.sin(Math.PI / NUM_NODES);
+        const restBendLen = 2 * effR * Math.sin((2 * Math.PI) / NUM_NODES);
+
+        centerNode.vx += (anchorX - centerNode.x) * 0.045;
+        centerNode.vy += (anchorY - centerNode.y) * 0.045;
+
+        let avgX = 0, avgY = 0;
+        for (let i = 0; i < NUM_NODES; i++) {
+          avgX += nodes[i].x;
+          avgY += nodes[i].y;
+        }
+        avgX /= NUM_NODES;
+        avgY /= NUM_NODES;
+        centerNode.vx += (avgX - centerNode.x) * 0.06;
+        centerNode.vy += (avgY - centerNode.y) * 0.06;
+        centerNode.vx *= 0.86;
+        centerNode.vy *= 0.86;
+        centerNode.x += centerNode.vx;
+        centerNode.y += centerNode.vy;
+
+        const rx = effR * (currentPreset.shapeRatioX || 1);
+        const ry = effR * (currentPreset.shapeRatioY || 1);
+        for (let i = 0; i < NUM_NODES; i++) {
+          const n = nodes[i];
+          const taper = currentPreset.isEgg ? (1 - 0.1 * Math.max(0, -Math.sin(n.angle))) : 1;
+          const targetX = centerNode.x + Math.cos(n.angle) * rx * taper;
+          const targetY = centerNode.y + Math.sin(n.angle) * ry;
+          n.vx += (targetX - n.x) * kRadial;
+          n.vy += (targetY - n.y) * kRadial;
+        }
+
+        for (let i = 0; i < NUM_NODES; i++) {
+          const a = nodes[i];
+          const b = nodes[(i + 1) % NUM_NODES];
+          let dx = b.x - a.x;
+          let dy = b.y - a.y;
+          let dist = Math.hypot(dx, dy) || 0.001;
+          let diff = (dist - restEdgeLen) / dist;
+          let fx = dx * diff * kEdge;
+          let fy = dy * diff * kEdge;
+          a.vx += fx; a.vy += fy;
+          b.vx -= fx; b.vy -= fy;
+
+          const c = nodes[(i + 2) % NUM_NODES];
+          dx = c.x - a.x; dy = c.y - a.y;
+          dist = Math.hypot(dx, dy) || 0.001;
+          diff = (dist - restBendLen) / dist;
+          fx = dx * diff * kBend; fy = dy * diff * kBend;
+          a.vx += fx; a.vy += fy;
+          c.vx -= fx; c.vy -= fy;
+        }
+
+        const currentArea = computePolygonArea();
+        const targetArea = Math.PI * rx * ry;
+        const areaRatio = (targetArea - currentArea) / Math.max(1, targetArea);
+        const clampedPressure = Math.max(-0.45, Math.min(0.65, areaRatio)) * pressureK * effR * 0.09;
+
+        for (let i = 0; i < NUM_NODES; i++) {
+          const prev = nodes[(i - 1 + NUM_NODES) % NUM_NODES];
+          const next = nodes[(i + 1) % NUM_NODES];
+          const tx = next.x - prev.x;
+          const ty = next.y - prev.y;
+          const tLen = Math.hypot(tx, ty) || 1;
+          nodes[i].vx += (ty / tLen) * clampedPressure;
+          nodes[i].vy += (-tx / tLen) * clampedPressure;
+        }
+
+        if (pointer.active && currentTool === 'hand') {
+          if (pointer.mode === 'grab' && pointer.grabbedIndex >= 0) {
+            const stretchLimit = currentPreset.isCheese ? effR * 1.9 : effR * 1.35;
+            for (let offset = -3; offset <= 3; offset++) {
+              const idx = (pointer.grabbedIndex + offset + NUM_NODES) % NUM_NODES;
+              const weight = Math.exp(-(offset * offset) / 4.5);
+              const n = nodes[idx];
+              const dx = pointer.x - n.x;
+              const dy = pointer.y - n.y;
+              const dist = Math.hypot(dx, dy) || 1;
+              const clampedDist = Math.min(dist, stretchLimit);
+              n.vx += (dx / dist) * clampedDist * 0.22 * weight;
+              n.vy += (dy / dist) * clampedDist * 0.22 * weight;
+            }
+          } else {
+            const influenceRadius = effR * 0.92;
+            for (let i = 0; i < NUM_NODES; i++) {
+              const n = nodes[i];
+              const dx = n.x - pointer.x;
+              const dy = n.y - pointer.y;
+              const dist = Math.hypot(dx, dy) || 0.001;
+              if (dist < influenceRadius) {
+                const falloff = 1 - dist / influenceRadius;
+                const push = falloff * falloff * 7.8;
+                n.vx += (dx / dist) * push + pointer.vx * falloff * 0.25;
+                n.vy += (dy / dist) * push + pointer.vy * falloff * 0.25;
+              }
+            }
+            const cdist = Math.hypot(centerNode.x - pointer.x, centerNode.y - pointer.y) || 1;
+            if (cdist < effR * 1.1) {
+              centerNode.vx += pointer.vx * 0.12;
+              centerNode.vy += pointer.vy * 0.12;
+            }
+          }
+        }
+
+        let totalDeform = 0;
+        const margin = 16;
+        for (let i = 0; i < NUM_NODES; i++) {
+          const n = nodes[i];
+          n.vx *= damping;
+          n.vy *= damping;
+          const speed = Math.hypot(n.vx, n.vy);
+          if (speed > 28) {
+            n.vx = (n.vx / speed) * 28;
+            n.vy = (n.vy / speed) * 28;
+          }
+          n.x += n.vx;
+          n.y += n.vy;
+
+          if (n.x < margin) { n.x = margin; n.vx *= -0.4; }
+          if (n.x > width - margin) { n.x = width - margin; n.vx *= -0.4; }
+          if (n.y < margin) { n.y = margin; n.vy *= -0.4; }
+          if (n.y > height - margin) { n.y = height - margin; n.vy *= -0.4; }
+
+          const taper = currentPreset.isEgg ? (1 - 0.1 * Math.max(0, -Math.sin(n.angle))) : 1;
+          const idealX = centerNode.x + Math.cos(n.angle) * rx * taper;
+          const idealY = centerNode.y + Math.sin(n.angle) * ry;
+          totalDeform += Math.hypot(n.x - idealX, n.y - idealY);
+        }
+        deformationScore = totalDeform / (NUM_NODES * effR);
+
+        if (currentPreset.beads || currentPreset.isBoba) {
+          for (let i = 0; i < internalBeads.length; i++) {
+            const b = internalBeads[i];
+            const bx = centerNode.x + b.relX * effR + b.ox;
+            const by = centerNode.y + b.relY * effR + b.oy;
+            if (pointer.active) {
+              const dx = bx - pointer.x;
+              const dy = by - pointer.y;
+              const d = Math.hypot(dx, dy) || 1;
+              if (d < effR * 0.7) {
+                const f = (1 - d / (effR * 0.7)) * 2.5;
+                b.vx += (dx / d) * f;
+                b.vy += (dy / d) * f;
+              }
+            }
+            b.vx += -b.ox * 0.08 - centerNode.vx * 0.18;
+            b.vy += -b.oy * 0.08 - centerNode.vy * 0.18;
+            b.vx *= 0.86; b.vy *= 0.86;
+            b.ox += b.vx; b.oy += b.vy;
+          }
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx; p.y += p.vy;
+          p.vy += 0.12; p.vx *= 0.96;
+          p.life++;
+          p.alpha = Math.max(0, 1 - p.life / p.maxLife);
+          if (p.life >= p.maxLife) particles.splice(i, 1);
+        }
+
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y += ft.vy;
+          ft.life++;
+          ft.alpha = Math.max(0, 1 - ft.life / ft.maxLife);
+          if (ft.life >= ft.maxLife) floatingTexts.splice(i, 1);
+        }
+
+        blinkTimer++;
+        if (!isBlinking && blinkTimer > 190 + Math.random() * 140) {
+          isBlinking = true; blinkTimer = 0;
+        } else if (isBlinking && blinkTimer > 9) {
+          isBlinking = false; blinkTimer = 0;
+        }
+
+        pointer.vx *= 0.65;
+        pointer.vy *= 0.65;
+      }
+
+      // ==========================================
+      // 11. Rendering
+      // ==========================================
+      function traceBlobPath() {
+        const tremble = burstTension > 50 ? ((burstTension - 50) / 50) * 3.8 : 0;
+        const jx = tremble ? (Math.random() - 0.5) * tremble : 0;
+        const jy = tremble ? (Math.random() - 0.5) * tremble : 0;
+        const sc = respawnScale;
+        const sx = (x) => centerNode.x + (x - centerNode.x) * sc + jx;
+        const sy = (y) => centerNode.y + (y - centerNode.y) * sc + jy;
+
+        ctx.beginPath();
+        const firstMidX = sx((nodes[NUM_NODES - 1].x + nodes[0].x) * 0.5);
+        const firstMidY = sy((nodes[NUM_NODES - 1].y + nodes[0].y) * 0.5);
+        ctx.moveTo(firstMidX, firstMidY);
+        for (let i = 0; i < NUM_NODES; i++) {
+          const curr = nodes[i];
+          const next = nodes[(i + 1) % NUM_NODES];
+          ctx.quadraticCurveTo(sx(curr.x), sy(curr.y), sx((curr.x + next.x) * 0.5), sy((curr.y + next.y) * 0.5));
+        }
+        ctx.closePath();
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, width, height);
+
+        ctx.save();
+        if (screenShake > 0.2) {
+          ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+        }
+
+        if (currentMode === 'zen') {
+          ctx.save();
+          const haloR = baseRadius * zenBreathScale * 1.24;
+          ctx.beginPath();
+          ctx.arc(anchorX, anchorY, haloR, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+          ctx.lineWidth = 4;
+          ctx.setLineDash([8, 8]);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (!isPopped) {
+          let minX = Infinity, maxX = -Infinity, maxY = -Infinity;
+          for (let i = 0; i < NUM_NODES; i++) {
+            if (nodes[i].x < minX) minX = nodes[i].x;
+            if (nodes[i].x > maxX) maxX = nodes[i].x;
+            if (nodes[i].y > maxY) maxY = nodes[i].y;
+          }
+          const shadowW = Math.max(baseRadius * 0.7, (maxX - minX) * 0.46);
+          const shadowX = (minX + maxX) * 0.5;
+          const shadowY = Math.max(anchorY + baseRadius * 1.06, maxY + 18);
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.ellipse(shadowX, shadowY, shadowW, baseRadius * 0.16, 0, 0, Math.PI * 2);
+          const shGrad = ctx.createRadialGradient(shadowX, shadowY, 4, shadowX, shadowY, shadowW);
+          shGrad.addColorStop(0, currentPreset.shadowColor);
+          shGrad.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = shGrad;
+          ctx.fill();
+          ctx.restore();
+
+          ctx.save();
+          traceBlobPath();
+          const effR = baseRadius * inflateScale * zenBreathScale;
+          const bodyGrad = ctx.createRadialGradient(
+            centerNode.x - effR * 0.34, centerNode.y - effR * 0.34, effR * 0.12,
+            centerNode.x, centerNode.y, effR * 1.25
+          );
+          bodyGrad.addColorStop(0, currentPreset.innerColor);
+          bodyGrad.addColorStop(0.55, currentPreset.midColor);
+          bodyGrad.addColorStop(1, currentPreset.outerColor);
+          ctx.fillStyle = bodyGrad;
+          ctx.fill();
+          ctx.clip();
+
+          if (currentPreset.watermelonStripes) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(20, 83, 45, 0.58)';
+            ctx.lineWidth = effR * 0.13;
+            ctx.lineCap = 'round';
+            [-0.68, -0.34, 0, 0.34, 0.68].forEach((off, idx) => {
+              ctx.beginPath();
+              const bx = centerNode.x + off * effR;
+              const curve = off * effR * 0.32;
+              ctx.moveTo(bx - curve * 0.3, centerNode.y - effR * 1.15);
+              ctx.bezierCurveTo(
+                bx + curve + Math.sin(idx * 2) * 8, centerNode.y - effR * 0.35,
+                bx + curve - Math.sin(idx * 2) * 8, centerNode.y + effR * 0.35,
+                bx - curve * 0.3, centerNode.y + effR * 1.15
+              );
+              ctx.stroke();
+            });
+            ctx.restore();
+          }
+
+          if (currentPreset.isBubbleWrap) {
+            ctx.save();
+            const step = effR * 0.34;
+            for (let gx = -effR; gx <= effR; gx += step) {
+              for (let gy = -effR; gy <= effR; gy += step) {
+                ctx.beginPath();
+                ctx.arc(centerNode.x + gx, centerNode.y + gy, step * 0.38, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(14, 165, 233, 0.35)';
+                ctx.lineWidth = 1.4;
+                ctx.stroke();
+              }
+            }
+            ctx.restore();
+          }
+
+          if (currentPreset.isCheese) {
+            ctx.save();
+            [[-0.36, -0.25, 0.14], [0.35, -0.18, 0.11], [-0.15, 0.38, 0.16], [0.38, 0.32, 0.12]].forEach(([hx, hy, hr]) => {
+              ctx.beginPath();
+              ctx.arc(centerNode.x + hx * effR, centerNode.y + hy * effR, hr * effR, 0, Math.PI * 2);
+              ctx.fillStyle = 'rgba(202, 138, 4, 0.32)';
+              ctx.fill();
+            });
+            ctx.restore();
+          }
+
+          if (currentPreset.beads || currentPreset.isBoba) {
+            const count = currentPreset.isBoba ? 15 : internalBeads.length;
+            for (let i = 0; i < count; i++) {
+              const b = internalBeads[i];
+              const bx = centerNode.x + b.relX * effR * 0.88 + b.ox;
+              const by = centerNode.y + (currentPreset.isBoba ? Math.abs(b.relY) * 0.72 + 0.08 : b.relY * 0.92) * effR + b.oy;
+              const br = (currentPreset.isBoba ? 0.11 : b.size) * effR;
+              ctx.beginPath();
+              ctx.arc(bx, by, br, 0, Math.PI * 2);
+              ctx.fillStyle = currentPreset.isBoba ? '#292524' : b.color;
+              ctx.globalAlpha = currentPreset.isBoba ? 0.88 : 0.72;
+              ctx.fill();
+              ctx.beginPath();
+              ctx.arc(bx - br * 0.3, by - br * 0.3, br * 0.28, 0, Math.PI * 2);
+              ctx.fillStyle = '#ffffff';
+              ctx.globalAlpha = 0.55;
+              ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+          }
+
+          if (currentPreset.beads && burstTension > 25) {
+            const meshAlpha = Math.min(0.42, ((burstTension - 25) / 75) * 0.45);
+            ctx.save();
+            ctx.strokeStyle = `rgba(255, 255, 255, ${meshAlpha})`;
+            ctx.lineWidth = 1.6;
+            const step = effR * 0.28;
+            for (let d = -effR * 1.4; d <= effR * 1.4; d += step) {
+              ctx.beginPath();
+              ctx.moveTo(centerNode.x + d, centerNode.y - effR * 1.2);
+              ctx.lineTo(centerNode.x + d + effR * 0.55, centerNode.y + effR * 1.2);
+              ctx.moveTo(centerNode.x + d, centerNode.y - effR * 1.2);
+              ctx.lineTo(centerNode.x + d - effR * 0.55, centerNode.y + effR * 1.2);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+
+          if (currentPreset.isJelly) {
+            const t = performance.now() * 0.0025;
+            ctx.save();
+            for (let i = 0; i < 9; i++) {
+              const bx = centerNode.x + Math.sin(i * 2.1 + t * 0.7) * effR * 0.55;
+              const by = centerNode.y + Math.cos(i * 1.7 - t * (0.8 + burstTension * 0.015)) * effR * 0.55;
+              ctx.beginPath();
+              ctx.arc(bx, by, 4 + (i % 3) * 3.5, 0, Math.PI * 2);
+              ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+              ctx.lineWidth = 1.4;
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+
+          if (currentPreset.stars) {
+            const time = performance.now() * 0.002;
+            const swirlAngle = (burstTension / 100) * 3.8;
+            const pullIn = 1 - (burstTension / 100) * 0.35;
+            for (let i = 0; i < internalStars.length; i++) {
+              const s = internalStars[i];
+              const cosA = Math.cos(swirlAngle + time * 0.25);
+              const sinA = Math.sin(swirlAngle + time * 0.25);
+              const rx = (s.relX * cosA - s.relY * sinA) * pullIn;
+              const ry = (s.relX * sinA + s.relY * cosA) * pullIn;
+              const sx = centerNode.x + rx * effR + Math.sin(time + s.phase) * 4;
+              const sy = centerNode.y + ry * effR + Math.cos(time * 0.8 + s.phase) * 4;
+              const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(time * 1.5 + s.phase));
+              ctx.beginPath();
+              ctx.arc(sx, sy, s.size * (1 + burstTension * 0.006), 0, Math.PI * 2);
+              ctx.fillStyle = i % 3 === 0 ? '#fef08a' : i % 3 === 1 ? '#f472b6' : '#ffffff';
+              ctx.globalAlpha = twinkle;
+              ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            if (burstTension > 40) {
+              const coreR = effR * 0.12 + ((burstTension - 40) / 60) * effR * 0.45;
+              const cg = ctx.createRadialGradient(centerNode.x, centerNode.y, 2, centerNode.x, centerNode.y, coreR);
+              cg.addColorStop(0, `rgba(255, 255, 255, ${((burstTension - 40) / 60) * 0.9})`);
+              cg.addColorStop(0.5, `rgba(244, 114, 182, ${((burstTension - 40) / 60) * 0.45})`);
+              cg.addColorStop(1, 'rgba(99, 102, 241, 0)');
+              ctx.fillStyle = cg;
+              ctx.beginPath();
+              ctx.arc(centerNode.x, centerNode.y, coreR, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          if (frozenAmount > 0.05) {
+            ctx.fillStyle = `rgba(186, 230, 253, ${frozenAmount * 0.55})`;
+            ctx.fillRect(centerNode.x - effR * 1.6, centerNode.y - effR * 1.6, effR * 3.2, effR * 3.2);
+          }
+
+          ctx.save();
+          ctx.translate(centerNode.x - effR * 0.32, centerNode.y - effR * 0.38);
+          ctx.rotate(-0.55);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, effR * 0.32, effR * 0.14, 0, 0, Math.PI * 2);
+          const glossGrad = ctx.createLinearGradient(0, -effR * 0.14, 0, effR * 0.14);
+          glossGrad.addColorStop(0, `rgba(255, 255, 255, ${currentPreset.glossAlpha})`);
+          glossGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = glossGrad;
+          ctx.fill();
+          ctx.restore();
+
+          ctx.beginPath();
+          ctx.arc(centerNode.x - effR * 0.56, centerNode.y - effR * 0.14, effR * 0.045, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 255, 255, ${currentPreset.glossAlpha * 0.85})`;
+          ctx.fill();
+
+          if (showFace) drawKawaiiFace(effR);
+
+          ctx.lineWidth = effR * 0.08;
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.07)';
+          traceBlobPath();
+          ctx.stroke();
+          ctx.restore();
+
+          if (currentPreset.isEgg && burstTension > 15) {
+            ctx.save();
+            const cx = centerNode.x, cy = centerNode.y - effR * 0.06, lvl = burstTension / 100;
+            if (burstTension > 52) {
+              ctx.fillStyle = '#f59e0b';
+              ctx.beginPath();
+              ctx.ellipse(cx + effR * 0.05, cy + effR * 0.08, effR * 0.14 * lvl, effR * 0.18 * lvl, 0.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = burstTension > 65 ? 2.8 : 1.9;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(cx - effR * 0.45 * lvl, cy - effR * 0.22);
+            ctx.lineTo(cx - effR * 0.12, cy - effR * 0.05);
+            ctx.lineTo(cx + effR * 0.06, cy + effR * 0.14);
+            if (burstTension > 38) {
+              ctx.lineTo(cx + effR * 0.34, cy - effR * 0.04);
+              ctx.lineTo(cx + effR * 0.54 * lvl, cy + effR * 0.18);
+            }
+            ctx.stroke();
+            if (burstTension > 42) {
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.moveTo(cx - effR * 0.12, cy - effR * 0.05);
+              ctx.lineTo(cx - effR * 0.22, cy - effR * 0.44 * lvl);
+              ctx.moveTo(cx + effR * 0.06, cy + effR * 0.14);
+              ctx.lineTo(cx - effR * 0.08, cy + effR * 0.52 * lvl);
+              ctx.stroke();
+            }
+            ctx.restore();
+          } else if (currentPreset.watermelonStripes && burstTension > 38) {
+            ctx.save();
+            const cx = centerNode.x, cy = centerNode.y;
+            const openW = ((burstTension - 38) / 62) * effR * 0.12;
+            ctx.beginPath();
+            ctx.moveTo(cx - 4, cy - effR * 0.62);
+            ctx.lineTo(cx + openW + 6, cy - effR * 0.18);
+            ctx.lineTo(cx - openW - 4, cy + effR * 0.2);
+            ctx.lineTo(cx + 3, cy + effR * 0.62);
+            ctx.lineTo(cx - openW - 8, cy + effR * 0.2);
+            ctx.lineTo(cx + openW - 6, cy - effR * 0.18);
+            ctx.closePath();
+            ctx.fillStyle = '#f43f5e';
+            ctx.fill();
+            ctx.strokeStyle = '#fef9c3';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.restore();
+          } else if (currentPreset.tomatoStem && burstTension > 28) {
+            ctx.save();
+            const dropCount = burstTension > 65 ? 5 : 2;
+            for (let i = 0; i < dropCount; i++) {
+              const ang = -0.6 + i * 0.72;
+              const dx = centerNode.x + Math.cos(ang) * effR * 0.72;
+              const dy = centerNode.y + Math.sin(ang) * effR * 0.62 + ((performance.now() * 0.03 + i * 11) % 14);
+              ctx.fillStyle = 'rgba(220, 38, 38, 0.88)';
+              ctx.beginPath();
+              ctx.arc(dx, dy, 4 + (i % 2) * 2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+
+          if (burstTension > 50) {
+            const danger = (burstTension - 50) / 50;
+            ctx.save();
+            if (!currentPreset.isEgg) {
+              traceBlobPath();
+              ctx.fillStyle = `rgba(239, 68, 68, ${danger * 0.2})`;
+              ctx.fill();
+            }
+            const dropX = centerNode.x + effR * 0.68;
+            const dropY = centerNode.y - effR * 0.62 + Math.sin(performance.now() * 0.025) * 4;
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.moveTo(dropX, dropY - 10);
+            ctx.quadraticCurveTo(dropX + 7, dropY + 2, dropX, dropY + 7);
+            ctx.quadraticCurveTo(dropX - 7, dropY + 2, dropX, dropY - 10);
+            ctx.fill();
+            ctx.restore();
+          }
+
+          ctx.save();
+          traceBlobPath();
+          const isFever = currentMode === 'combo' && comboStreak >= 5;
+          ctx.lineWidth = isFever || frozenAmount > 0.5 || burstTension > 70 ? 4 : 2.5;
+          ctx.strokeStyle = frozenAmount > 0.5
+            ? '#38bdf8'
+            : isFever
+              ? `hsl(${(performance.now() * 0.3) % 360}, 90%, 60%)`
+              : burstTension > 70
+                ? 'rgba(251, 113, 133, 0.95)'
+                : currentPreset.rimColor;
+          ctx.stroke();
+          ctx.restore();
+
+          if (currentPreset.tomatoStem) {
+            const topIdx = Math.round(NUM_NODES * 0.75) % NUM_NODES;
+            const topNode = nodes[topIdx];
+            const tx = centerNode.x + (topNode.x - centerNode.x) * respawnScale;
+            const ty = centerNode.y + (topNode.y - centerNode.y) * respawnScale + effR * 0.04;
+            const s = effR * 0.24 * respawnScale;
+            ctx.save();
+            ctx.translate(tx, ty);
+            ctx.fillStyle = '#16a34a';
+            ctx.strokeStyle = '#14532d';
+            ctx.lineWidth = 1.5;
+            [-2.55, -1.9, -1.25, -0.55, 0.05].forEach((a) => {
+              ctx.save();
+              ctx.rotate(a + Math.PI * 0.5);
+              ctx.beginPath();
+              ctx.moveTo(0, 0);
+              ctx.quadraticCurveTo(s * 0.55, -s * 0.35, s * 1.15, s * 0.18);
+              ctx.quadraticCurveTo(s * 0.45, s * 0.32, 0, 0);
+              ctx.fill();
+              ctx.stroke();
+              ctx.restore();
+            });
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.quadraticCurveTo(s * 0.15, -s * 0.7, s * 0.35, -s * 0.85);
+            ctx.strokeStyle = '#15803d';
+            ctx.lineWidth = Math.max(3.5, s * 0.22);
+            ctx.lineCap = 'round';
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        for (let i = 0; i < shockwaves.length; i++) {
+          const sw = shockwaves[i];
+          ctx.save();
+          ctx.globalAlpha = sw.alpha;
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+          ctx.strokeStyle = sw.color;
+          ctx.lineWidth = sw.lineWidth;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (let i = 0; i < splatters.length; i++) {
+          const s = splatters[i];
+          ctx.save();
+          ctx.globalAlpha = s.alpha;
+          ctx.translate(s.x, s.y);
+          const ang = Math.atan2(s.vy, s.vx);
+          const spd = Math.hypot(s.vx, s.vy);
+          const stretch = Math.min(1.85, 1 + spd * 0.045);
+          ctx.rotate(ang);
+
+          if (s.isStar) {
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            for (let k = 0; k < 4; k++) {
+              const a1 = (k * Math.PI) / 2;
+              const a2 = a1 + Math.PI / 4;
+              ctx.lineTo(Math.cos(a1) * s.radius * 1.15, Math.sin(a1) * s.radius * 1.15);
+              ctx.lineTo(Math.cos(a2) * s.radius * 0.35, Math.sin(a2) * s.radius * 0.35);
+            }
+            ctx.closePath();
+            ctx.fill();
+          } else if (s.isYolk) {
+            const yg = ctx.createRadialGradient(-s.radius * 0.3, -s.radius * 0.3, s.radius * 0.1, 0, 0, s.radius);
+            yg.addColorStop(0, '#fde047');
+            yg.addColorStop(0.55, '#f59e0b');
+            yg.addColorStop(1, '#d97706');
+            ctx.beginPath();
+            ctx.arc(0, 0, s.radius, 0, Math.PI * 2);
+            ctx.fillStyle = yg;
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(-s.radius * 0.32, -s.radius * 0.32, s.radius * 0.26, s.radius * 0.14, -0.5, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,255,255,0.75)';
+            ctx.fill();
+          } else if (s.isShellShard) {
+            ctx.beginPath();
+            ctx.moveTo(-s.radius, -s.radius * 0.45);
+            ctx.lineTo(s.radius * 0.9, -s.radius * 0.2);
+            ctx.lineTo(s.radius * 0.15, s.radius * 0.85);
+            ctx.closePath();
+            ctx.fillStyle = s.color;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          } else if (s.isSeed) {
+            ctx.beginPath();
+            ctx.ellipse(0, 0, s.radius * 1.35, s.radius * 0.72, 0, 0, Math.PI * 2);
+            ctx.fillStyle = s.color;
+            ctx.fill();
+          } else {
+            ctx.beginPath();
+            ctx.ellipse(0, 0, s.radius * stretch, s.radius / Math.sqrt(stretch), 0, 0, Math.PI * 2);
+            ctx.fillStyle = s.color;
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(-s.radius * 0.25, -s.radius * 0.25, s.radius * 0.28, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,255,255,0.65)';
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        if (pointer.active) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(pointer.x, pointer.y, 18 + Math.sin(performance.now() * 0.015) * 3, 0, Math.PI * 2);
+          ctx.strokeStyle = currentPreset.dark ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.75)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (let i = 0; i < floatingTexts.length; i++) {
+          const ft = floatingTexts[i];
+          ctx.save();
+          ctx.globalAlpha = ft.alpha;
+          ctx.font = '800 15px "Inter", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = currentPreset.dark ? '#f8fafc' : '#334155';
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.restore();
+        }
+
+        ctx.restore();
+
+        if (flashAlpha > 0.01) {
+          ctx.save();
+          ctx.fillStyle = `rgba(255, 255, 255, ${flashAlpha})`;
+          ctx.fillRect(0, 0, width, height);
+          ctx.restore();
+        }
+      }
+
+      function drawKawaiiFace(effR) {
+        const fx = centerNode.x + centerNode.vx * 1.4;
+        const fy = centerNode.y + centerNode.vy * 1.4 + effR * 0.04;
+        const eyeOffsetX = effR * 0.24;
+        const eyeY = fy - effR * 0.04;
+        const isSquishedHard = deformationScore > 0.14 || pointer.active || burstTension > 65;
+        const strokeColor = currentPreset.dark ? '#f8fafc' : '#33293a';
+
+        ctx.save();
+        ctx.strokeStyle = strokeColor;
+        ctx.fillStyle = strokeColor;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = Math.max(2.5, effR * 0.028);
+
+        ctx.fillStyle = currentPreset.dark ? 'rgba(244, 114, 182, 0.45)' : 'rgba(244, 63, 94, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(fx - eyeOffsetX * 1.38, eyeY + effR * 0.1, effR * 0.11, effR * 0.065, 0, 0, Math.PI * 2);
+        ctx.ellipse(fx + eyeOffsetX * 1.38, eyeY + effR * 0.1, effR * 0.11, effR * 0.065, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = strokeColor;
+        if (currentMode === 'zen') {
+          const s = effR * 0.085;
+          ctx.beginPath();
+          ctx.moveTo(fx - eyeOffsetX - s, eyeY);
+          ctx.quadraticCurveTo(fx - eyeOffsetX, eyeY - s * 0.6, fx - eyeOffsetX + s, eyeY);
+          ctx.moveTo(fx + eyeOffsetX - s, eyeY);
+          ctx.quadraticCurveTo(fx + eyeOffsetX, eyeY - s * 0.6, fx + eyeOffsetX + s, eyeY);
+          ctx.stroke();
+        } else if (isSquishedHard) {
+          const s = effR * 0.075;
+          ctx.beginPath();
+          ctx.moveTo(fx - eyeOffsetX - s, eyeY - s * 0.7);
+          ctx.lineTo(fx - eyeOffsetX + s * 0.6, eyeY);
+          ctx.lineTo(fx - eyeOffsetX - s, eyeY + s * 0.7);
+          ctx.moveTo(fx + eyeOffsetX + s, eyeY - s * 0.7);
+          ctx.lineTo(fx + eyeOffsetX - s * 0.6, eyeY);
+          ctx.lineTo(fx + eyeOffsetX + s, eyeY + s * 0.7);
+          ctx.stroke();
+        } else if (isBlinking) {
+          const s = effR * 0.08;
+          ctx.beginPath();
+          ctx.moveTo(fx - eyeOffsetX - s, eyeY);
+          ctx.quadraticCurveTo(fx - eyeOffsetX, eyeY + s * 0.5, fx - eyeOffsetX + s, eyeY);
+          ctx.moveTo(fx + eyeOffsetX - s, eyeY);
+          ctx.quadraticCurveTo(fx + eyeOffsetX, eyeY + s * 0.5, fx + eyeOffsetX + s, eyeY);
+          ctx.stroke();
+        } else {
+          const er = effR * 0.062;
+          ctx.beginPath();
+          ctx.arc(fx - eyeOffsetX, eyeY, er, 0, Math.PI * 2);
+          ctx.arc(fx + eyeOffsetX, eyeY, er, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(fx - eyeOffsetX - er * 0.3, eyeY - er * 0.3, er * 0.36, 0, Math.PI * 2);
+          ctx.arc(fx + eyeOffsetX - er * 0.3, eyeY - er * 0.3, er * 0.36, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const mouthY = eyeY + effR * 0.1;
+        const mw = effR * 0.085;
+        ctx.beginPath();
+        if (isSquishedHard && currentMode !== 'zen') {
+          ctx.arc(fx, mouthY + mw * 0.2, mw * 0.55, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.moveTo(fx - mw, mouthY);
+          ctx.quadraticCurveTo(fx - mw * 0.5, mouthY + mw * 0.75, fx, mouthY + mw * 0.15);
+          ctx.quadraticCurveTo(fx + mw * 0.5, mouthY + mw * 0.75, fx + mw, mouthY);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // ==========================================
+      // 12. Input Handlers
+      // ==========================================
+      function getCanvasCoords(e) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      }
+
+      function onPointerDown(e) {
+        initAudio();
+        if (isPopped) { respawnBall(); return; }
+        const pos = getCanvasCoords(e);
+        pointer.active = true;
+        pointer.x = pos.x; pointer.y = pos.y;
+        pointer.prevX = pos.x; pointer.prevY = pos.y;
+        pointer.vx = 0; pointer.vy = 0;
+        pointer.pressTime = performance.now();
+        pointer.dragAccum = 0;
+
+        if (currentMode === 'edge') edgeWasHolding = true;
+
+        const distToCenter = Math.hypot(pos.x - centerNode.x, pos.y - centerNode.y);
+        if (distToCenter >= baseRadius * 1.55) return;
+
+        if (currentMode !== 'zen') {
+          if (currentTool === 'needle') {
+            playToolSound('needle');
+            spawnFloatingWord(pos.x, pos.y, '📌 POP!!');
+            triggerPop();
+            return;
+          }
+          if (currentTool === 'hammer') {
+            playToolSound('hammer');
+            screenShake = 11;
+            for (let i = 0; i < NUM_NODES; i++) {
+              nodes[i].vy += 12;
+              nodes[i].vx += (nodes[i].x - centerNode.x) * 0.18;
+            }
+            spawnParticles(pos.x, pos.y, 14, 5.5);
+            registerSquish(2, pos.x, pos.y, '🔨 BONK!');
+            addBurstTension(48, pos.x, pos.y);
+            return;
+          }
+          if (currentTool === 'pump') {
+            playToolSound('pump');
+            inflateScale = Math.min(1.48, inflateScale + 0.11);
+            spawnParticles(pos.x, pos.y, 6, 3.2, '#ffffff');
+            registerSquish(1, pos.x, pos.y, '💨 PUMP!');
+            addBurstTension(22, pos.x, pos.y);
+            return;
+          }
+          if (currentTool === 'freeze') {
+            playToolSound('freeze');
+            frozenAmount = Math.min(1, frozenAmount + 0.38);
+            updateBurstUI();
+            spawnParticles(pos.x, pos.y, 12, 4.2, '#bae6fd');
+            spawnFloatingWord(pos.x, pos.y, frozenAmount >= 0.8 ? '❄️ FROZEN SOLID!' : '❄️ Freezing...');
+            return;
+          }
+        }
+
+        let nearestIdx = -1;
+        let nearestDist = Infinity;
+        for (let i = 0; i < NUM_NODES; i++) {
+          const d = Math.hypot(nodes[i].x - pos.x, nodes[i].y - pos.y);
+          if (d < nearestDist) { nearestDist = d; nearestIdx = i; }
+        }
+        if (nearestDist < baseRadius * 0.34 && distToCenter > baseRadius * 0.55) {
+          pointer.mode = 'grab';
+          pointer.grabbedIndex = nearestIdx;
+        } else {
+          pointer.mode = 'poke';
+          pointer.grabbedIndex = -1;
+        }
+
+        playSquishSound(0.7);
+        spawnParticles(pos.x, pos.y, 7, 3.8);
+        emitSqueezePhenomenon(pos.x, pos.y);
+        registerSquish(1, pos.x, pos.y);
+        addBurstTension(12, pos.x, pos.y);
+        pointer.lastSoundTime = performance.now();
+      }
+
+      function onPointerMove(e) {
+        if (!pointer.active) return;
+        const pos = getCanvasCoords(e);
+        pointer.vx = pos.x - pointer.x;
+        pointer.vy = pos.y - pointer.y;
+        pointer.prevX = pointer.x; pointer.prevY = pointer.y;
+        pointer.x = pos.x; pointer.y = pos.y;
+
+        const moveDist = Math.hypot(pointer.vx, pointer.vy);
+        pointer.dragAccum += moveDist;
+
+        const now = performance.now();
+        if (currentTool === 'hand' && pointer.dragAccum > 75 && now - pointer.lastSoundTime > 240) {
+          const distToCenter = Math.hypot(pos.x - centerNode.x, pos.y - centerNode.y);
+          if (distToCenter < baseRadius * 1.7) {
+            playSquishSound(Math.min(1, moveDist / 22));
+            spawnParticles(pos.x, pos.y, 4, 2.8);
+            emitSqueezePhenomenon(pos.x, pos.y);
+            registerSquish(1, pos.x, pos.y);
+            addBurstTension(9, pos.x, pos.y);
+            pointer.lastSoundTime = now;
+            pointer.dragAccum = 0;
+          }
+        }
+      }
+
+      function onPointerUp() {
+        if (!pointer.active) return;
+        const wasStretch = pointer.mode === 'grab' || deformationScore > 0.16;
+        pointer.active = false;
+        pointer.mode = 'none';
+        pointer.grabbedIndex = -1;
+
+        if (currentMode === 'edge' && edgeWasHolding && !isPopped) {
+          edgeWasHolding = false;
+          evaluateEdgeAttempt(burstTension);
+        }
+        if (wasStretch) playBoingSound(Math.min(1, 0.4 + deformationScore * 2.5));
+      }
+
+      function triggerMegaSqueeze() {
+        initAudio();
+        if (isPopped) { respawnBall(); return; }
+        playSquishSound(1);
+        for (let i = 0; i < NUM_NODES; i++) {
+          const n = nodes[i];
+          const dx = centerNode.x - n.x;
+          const dy = centerNode.y - n.y;
+          const isVertical = Math.abs(Math.sin(n.angle)) > 0.5;
+          n.vx += dx * (isVertical ? 0.36 : -0.22);
+          n.vy += dy * (isVertical ? 0.48 : 0.14);
+        }
+        spawnParticles(centerNode.x, centerNode.y, 16, 5.8);
+        registerSquish(3, centerNode.x, centerNode.y - baseRadius * 0.6, '💥 MEGA SQUISH!');
+        addBurstTension(36);
+        if (!isPopped) setTimeout(() => playBoingSound(0.95), 140);
+      }
+
+      // ==========================================
+      // 13. UI Bindings
+      // ==========================================
+      function applyPreset(key) {
+        if (!PRESETS[key]) return;
+        if (!isPresetUnlocked(key)) {
+          const req = UNLOCK_THRESHOLDS[key];
+          showToast(`🔒 Pop ${req} balls total to unlock (${savedProfile.totalPops}/${req})!`, 'bg-slate-800/95');
+          return;
+        }
+        currentPresetKey = key;
+        currentPreset = PRESETS[key];
+
+        document.body.style.background = currentPreset.bg;
+        document.body.classList.toggle('dark-theme', currentPreset.dark);
+        document.getElementById('mode-subtitle').textContent = currentPreset.name;
+        burstTension = 0;
+        inflateScale = 1;
+        frozenAmount = 0;
+        updateBurstUI();
+
+        const slider = document.getElementById('softness-slider');
+        if (slider) slider.style.accentColor = currentPreset.accent;
+
+        document.querySelectorAll('.preset-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.preset === key);
+        });
+
+        if (isPopped) {
+          respawnBall();
+        } else {
+          const rx = baseRadius * (currentPreset.shapeRatioX || 1);
+          const ry = baseRadius * (currentPreset.shapeRatioY || 1);
+          restArea = Math.PI * rx * ry;
+          for (let i = 0; i < NUM_NODES; i++) {
+            const impulse = (i % 2 === 0 ? 1 : -1) * 5.5;
+            nodes[i].vx += Math.cos(nodes[i].angle) * impulse;
+            nodes[i].vy += Math.sin(nodes[i].angle) * impulse;
+          }
+        }
+        playBoingSound(0.65);
+      }
+
+      function resetAll() {
+        if (respawnTimer) { clearTimeout(respawnTimer); respawnTimer = null; }
+        stopComboTimer();
+        comboActive = false;
+        isPopped = false;
+        respawnScale = 1;
+        inflateScale = 1;
+        frozenAmount = 0;
+        squishCount = 0;
+        popCount = 0;
+        stressLevel = 100;
+        burstTension = 0;
+        zenReached = false;
+        splatters.length = 0;
+        shockwaves.length = 0;
+        screenShake = 0;
+        flashAlpha = 0;
+        const sqEl = document.getElementById('squish-count');
+        if (sqEl) sqEl.textContent = '0';
+        document.getElementById('pop-count').textContent = '0';
+        updateStressUI();
+        updateBurstUI();
+        updateModeBanner();
+        initSoftBody();
+        playBoingSound(0.5);
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        canvas.setPointerCapture(e.pointerId);
+        onPointerDown(e);
+      });
+      canvas.addEventListener('pointermove', onPointerMove);
+      canvas.addEventListener('pointerup', onPointerUp);
+      canvas.addEventListener('pointercancel', onPointerUp);
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+      });
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setMode(btn.dataset.mode));
+      });
+      document.querySelectorAll('.tool-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setTool(btn.dataset.tool));
+      });
+
+      document.getElementById('softness-slider').addEventListener('input', (e) => {
+        softnessLevel = parseInt(e.target.value, 10) || 6;
+      });
+      document.getElementById('btn-mega').addEventListener('click', triggerMegaSqueeze);
+      document.getElementById('btn-pop').addEventListener('click', () => {
+        if (isPopped) respawnBall();
+        else triggerPop();
+      });
+      document.getElementById('btn-sound').addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+        if (soundEnabled) playBoingSound(0.45);
+      });
+      document.getElementById('btn-face').addEventListener('click', () => {
+        showFace = !showFace;
+        document.getElementById('face-icon').textContent = showFace ? '😊' : '⚪';
+      });
+      document.getElementById('btn-reset').addEventListener('click', resetAll);
+
+      const lbModal = document.getElementById('modal-leaderboard');
+      document.getElementById('btn-leaderboard').addEventListener('click', () => {
+        document.getElementById('player-name-input').value = savedProfile.playerName || 'SquishMaster';
+        renderLeaderboard();
+        lbModal.classList.remove('hidden');
+        lbModal.classList.add('flex');
+      });
+      document.getElementById('close-leaderboard').addEventListener('click', () => {
+        lbModal.classList.add('hidden');
+        lbModal.classList.remove('flex');
+      });
+      document.getElementById('btn-save-name').addEventListener('click', () => {
+        const val = document.getElementById('player-name-input').value.trim();
+        savedProfile.playerName = val || 'SquishMaster';
+        saveProfile();
+        renderLeaderboard();
+        showToast(`✅ Saved nickname: ${savedProfile.playerName}`, 'bg-slate-800/95');
+      });
+      document.querySelectorAll('.lb-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeLbTab = btn.dataset.lbTab;
+          document.querySelectorAll('.lb-tab-btn').forEach((b) => {
+            const active = b.dataset.lbTab === activeLbTab;
+            b.className = `lb-tab-btn rounded-xl py-1.5 ${active ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`;
+          });
+          renderLeaderboard();
+        });
+      });
+
+      const colModal = document.getElementById('modal-collection');
+      document.getElementById('btn-collection').addEventListener('click', () => {
+        updateUnlockUI();
+        renderCollectionGrid();
+        colModal.classList.remove('hidden');
+        colModal.classList.add('flex');
+      });
+      document.getElementById('close-collection').addEventListener('click', () => {
+        colModal.classList.add('hidden');
+        colModal.classList.remove('flex');
+      });
+
+      const resModal = document.getElementById('modal-combo-result');
+      document.getElementById('btn-res-lb').addEventListener('click', () => {
+        resModal.classList.add('hidden');
+        resModal.classList.remove('flex');
+        activeLbTab = 'combo';
+        document.querySelectorAll('.lb-tab-btn').forEach((b) => {
+          const active = b.dataset.lbTab === 'combo';
+          b.className = `lb-tab-btn rounded-xl py-1.5 ${active ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`;
+        });
+        renderLeaderboard();
+        lbModal.classList.remove('hidden');
+        lbModal.classList.add('flex');
+      });
+      document.getElementById('btn-res-again').addEventListener('click', () => {
+        resModal.classList.add('hidden');
+        resModal.classList.remove('flex');
+        startComboRound();
+      });
+
+      [lbModal, colModal, resModal].forEach((m) => {
+        m.addEventListener('click', (e) => {
+          if (e.target === m) {
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+          }
+        });
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT') return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          triggerMegaSqueeze();
+        } else if (e.code === 'Enter') {
+          e.preventDefault();
+          if (isPopped) respawnBall();
+          else triggerPop();
+        }
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+
+      // ==========================================
+      // 14. Animation Loop
+      // ==========================================
+      let rafId = null;
+      function loop() {
+        stepPhysics();
+        render();
+        rafId = requestAnimationFrame(loop);
+      }
+
+      window.addEventListener('load', () => {
+        loadProfile();
+        resizeCanvas();
+        applyPreset('mochi');
+        updateStressUI();
+        updateUnlockUI();
+        if (rafId) cancelAnimationFrame(rafId);
+        loop();
+      });
+    })();
+  </script>
+</body>
+</html>
